@@ -13,11 +13,28 @@ python3 -m http.server 5281 --bind 127.0.0.1
 ```
 
 Walk with W, A, S and D (or the arrow keys), look with the mouse, run with Shift and jump with
-Space. On a phone, the left thumb walks and dragging on the right side looks around.
+Space. On an iPad or phone, the left thumb walks (push it far to run), dragging anywhere else
+looks around and the Jump button jumps. The front door swings open as you approach, onto a
+candlelit room with a fireplace, a table set for cocoa and a Christmas tree.
+
+## Deploy
+
+The live copy is on Firebase Hosting, open to anyone with the link and with no sign-in:
+https://gingerbread-house-526b35.web.app. Deploy from this folder only, since `firebase deploy`
+uses the `firebase.json` in the current directory:
+
+```bash
+firebase deploy --only hosting --project gingerbread-house-526b35
+```
 
 ## Layout
 
 - `index.html` holds everything: the house (built in model units where the house is 1 unit wide,
   then scaled by 6 to about 6 m), the terrain, the trees, the lamps, falling snow, footprints and
   the controls.
-- The reference photos are not in this repository.
+- `textures/` holds four photo textures: the front and back gables and the two roof slabs, each
+  perspective-corrected from the family's photos and cropped to the house alone. They are stretched
+  over the simplified walls and roof. The proportions (eave height 0.52, ridge 1.18, depth 1.1 and
+  a pitch of about 53 degrees) were measured from the same photos.
+- `icons/` and `manifest.webmanifest` let the page be added to an iPad home screen.
+- The original photos are not in this repository, because they show the inside of a home.
