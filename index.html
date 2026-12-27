@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gingerbread house in the snow</title>
+<meta name="claude:search" content="A 3D first-person walk around a life-size gingerbread house in a snowy winter landscape at dusk. The house is decorated with white icing, gumdrops, sour candy logs, peppermints, a striped awning, a wreath and sugar figures of a bear, a fox and reindeer. Walk with the keyboard and mouse, or touch controls on a phone, through pine trees, falling snow and a frozen pond. A cozy holiday walking simulator.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23182349'/%3E%3Cpath d='M14 30 32 13l18 17v21H14z' fill='%23c78d52'/%3E%3Cpath d='M9 33 32 11l23 22' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M27 51V39a5 5 0 0 1 10 0v12z' fill='%23a5662f'/%3E%3Ccircle cx='32' cy='9' r='4' fill='%2357c043'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--night:#141c3a;--ginger:#c78d52;--icing:#fbf8f0;--red:#d3202c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--night);color:var(--icing);font:16px/1.5 Nunito,system-ui,sans-serif}
+canvas{display:block;width:100vw;height:100vh;touch-action:none}
+#start{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:linear-gradient(180deg,rgba(12,16,40,.25),rgba(12,16,40,.82) 70%);z-index:5}
+#start.hide{display:none}
+#card{max-width:560px;text-align:center}
+h1{font:700 clamp(38px,7vw,58px)/1.05 'Mountains of Christmas',cursive;margin:0 0 10px;color:var(--icing);text-shadow:0 3px 0 #7a4a22,0 6px 24px rgba(0,0,0,.5)}
+#card p{margin:0 auto 20px;max-width:46ch;color:#dfe4f5}
+button{font:700 18px Nunito,sans-serif;border:0;border-radius:999px;cursor:pointer}
+#go{background:var(--red);color:#fff;padding:14px 34px;min-height:48px;box-shadow:0 4px 0 #8d1219}
+#go:focus-visible,#menu:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#keys{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;margin-top:22px;font-size:14px;color:#c9d0ea}
+kbd{font:700 13px Nunito,sans-serif;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:1px 7px}
+#load{margin-top:14px;font-size:14px;color:#aab3d6}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.7);pointer-events:none;z-index:2}
+#menu{position:fixed;top:12px;left:12px;z-index:4;background:rgba(20,28,58,.6);color:#fff;width:44px;height:44px;font-size:20px;line-height:1}
+#joy{position:fixed;left:28px;bottom:28px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.3);z-index:3;display:none;touch-action:none}
+#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.45)}
+#jump{position:fixed;right:28px;bottom:40px;width:72px;height:72px;background:rgba(255,255,255,.18);color:#fff;border:2px solid rgba(255,255,255,.35);z-index:3;display:none;font-size:15px}
+.touch #joy,.touch #jump{display:block}.touch #cross{display:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="start">
+  <div id="card">
+    <h1>The gingerbread house</h1>
+    <p>The gingerbread house we built, iced and decorated, now life-size in a snowy wood at dusk. Walk around it, look up at the candy on the roof and say hello to the fox, the bear and the reindeer.</p>
+    <button id="go" type="button">Start walking</button>
+    <div id="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</span><span>Mouse to look</span><span><kbd>Shift</kbd> run</span><span><kbd>Space</kbd> jump</span><span><kbd>Esc</kbd> pause</span></div>
+    <div id="load">Loading the snow…</div>
+  </div>
+</div>
+<canvas id="c"></canvas>
+<div id="cross"></div>
+<button id="menu" type="button" aria-label="Pause and show help">☰</button>
+<div id="joy"><div id="knob"></div></div>
+<button id="jump" type="button">Jump</button>
+<script type="module">
+import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+{
+const $=i=>document.getElementById(i);
+const canvas=$('c');
+const isTouch=matchMedia('(pointer:coarse)').matches;
+if(isTouch){document.body.classList.add('touch');$('keys').innerHTML='<span>Left thumb walks</span><span>Drag right side to look</span>';}
+
+// ---------- seeded randomness so the world is the same every visit ----------
+let seed=20261226;
+const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const R=(a,b)=>a+(b-a)*rnd();
+const pick=a=>a[Math.floor(rnd()*a.length)];
+const sm=(e0,e1,x)=>{const t=Math.min(1,Math.max(0,(x-e0)/(e1-e0)));return t*t*(3-2*t)};
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+
+// ---------- renderer, scene, camera ----------
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+const scene=new THREE.Scene();
+const FOG=new THREE.Color(0x5d5a8a);
+scene.fog=new THREE.FogExp2(FOG,0.0105);
+const camera=new THREE.PerspectiveCamera(70,1,0.05,900);
+
+// ---------- canvas textures ----------
+function cvs(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);return c}
+function tex(c,srgb=true){const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
+const noiseBump=tex(cvs(128,128,(g,w,h)=>{const d=g.createImageData(w,h);for(let i=0;i<d.data.length;i+=4){const v=150+Math.random()*105;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}g.putImageData(d,0,0)}),false);
+const glowTex=tex(cvs(128,128,(g)=>{const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.25,'rgba(255,240,210,.5)');r.addColorStop(1,'rgba(255,220,180,0)');g.fillStyle=r;g.fillRect(0,0,128,128)}));
+const flakeTex=tex(cvs(32,32,(g)=>{const r=g.createRadialGradient(16,16,0,16,16,16);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.5,'rgba(255,255,255,.6)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,32,32)}));
+
+// Gingerbread: speckled tan dough with pressed grooves (planks, bricks, shingles).
+function gbMat(uS,vS,pattern,shade='#c78d52'){
+  const px=Math.round(1024/Math.max(uS,vS)),W=Math.round(uS*px),H=Math.round(vS*px);
+  const lw=Math.max(2,px*0.0055);
+  const speck=(g,col)=>{for(let i=0;i<W*H/45;i++){const l=Math.random()*2-1;g.fillStyle=col?(l>0?`rgba(255,225,180,${l*.16})`:`rgba(95,50,18,${-l*.2})`):`rgba(${l>0?255:0},${l>0?255:0},${l>0?255:0},${Math.abs(l)*.25})`;g.fillRect(Math.random()*W,Math.random()*H,1+Math.random()*2.5,1+Math.random()*2.5)}};
+  const col=cvs(W,H,g=>{g.fillStyle=shade;g.fillRect(0,0,W,H);speck(g,true);g.strokeStyle='rgba(125,72,30,.55)';g.lineWidth=lw;pattern&&pattern(g,px,W,H)});
+  const bmp=cvs(W,H,g=>{g.fillStyle='#bbb';g.fillRect(0,0,W,H);speck(g,false);g.strokeStyle='#222';g.lineWidth=lw*1.3;pattern&&pattern(g,px,W,H)});
+  return new THREE.MeshStandardMaterial({map:tex(col),bumpMap:tex(bmp,false),bumpScale:2.2,roughness:.86})
+}
+const line=(g,x0,y0,x1,y1)=>{g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke()};
+const planks=(g,px,W,H)=>{for(let y=0.062;y*px<H;y+=0.062)line(g,0,H-y*px,W,H-y*px)};
+const bricks=(g,px,W,H)=>{const rh=0.062,bw=0.11;for(let r=0;r*rh*px<H;r++){const y=H-r*rh*px;line(g,0,y,W,y);const off=(r%2)*bw/2;for(let x=off;x*px<W;x+=bw)line(g,x*px,y,x*px,y-rh*px)}};
+const hexShingles=(g,px,W,H)=>{const rw=0.105,cw=0.12;for(let r=0;r*rw*px<W;r++){const u0=r*rw,off=(r%2)*cw/2;for(let c=-cw+off;c*px<H+cw*px;c+=cw){const P=[[u0,c-cw/2],[u0+rw*.72,c-cw/2],[u0+rw,c-cw/4],[u0+rw,c+cw/4],[u0+rw*.72,c+cw/2],[u0,c+cw/2]];g.beginPath();P.forEach(([u,v],i)=>i?g.lineTo(u*px,v*px):g.moveTo(u*px,v*px));g.stroke()}}};
+const rectShingles=(g,px,W,H)=>{const rw=0.19,cw=0.092;for(let r=0;r*rw*px<W;r++){line(g,r*rw*px,0,r*rw*px,H);const off=(r%2)*cw/2;for(let c=off;c*px<H;c+=cw)line(g,r*rw*px,c*px,(r+1)*rw*px,c*px)}};
+const doorLines=(g,px,W,H)=>{for(let x=0.062;x*px<W;x+=0.062)line(g,x*px,0,x*px,H)};
+
+function planarUV(geo,u0,v0,uS,vS){const p=geo.attributes.position,uv=geo.attributes.uv;for(let i=0;i<p.count;i++)uv.setXY(i,(p.getX(i)-u0)/uS,(p.getY(i)-v0)/vS);uv.needsUpdate=true;return geo}
+
+// ---------- shared candy materials ----------
+const matCache={};
+const mat=(c,r=.55,extra={})=>matCache[c+'|'+r]??=new THREE.MeshStandardMaterial({color:c,roughness:r,...extra});
+const sugar=c=>matCache['s'+c]??=new THREE.MeshStandardMaterial({color:c,roughness:.8,bumpMap:noiseBump,bumpScale:4});
+const ICING=0xfbf8f0;
+const C={red:0xd3202c,green:0x2e9a3a,lime:0x5fc23a,orange:0xf2832a,yellow:0xf2c23a,purple:0x5a3550,pink:0xf5b3c4,brown:0x7a4424,tan:0xb57c45,blue:0x8fd0f0,black:0x111111};
+
+const meshes=[];
+function add(parent,geo,m,p=[0,0,0],r=[0,0,0],s=[1,1,1]){const o=new THREE.Mesh(geo,m);o.position.set(...p);o.rotation.set(...r);typeof s==='number'?o.scale.setScalar(s):o.scale.set(...s);o.castShadow=o.receiveShadow=true;parent.add(o);return o}
+const SPH=new THREE.SphereGeometry(1,16,12),SPHlo=new THREE.SphereGeometry(1,8,6);
+const CYL=new THREE.CylinderGeometry(1,1,1,14),CONE=new THREE.ConeGeometry(1,1,14);
+function tube(parent,pts,r,m=mat(ICING),caps=true,closed=false){
+  const curve=new THREE.CatmullRomCurve3(pts,closed,'centripetal');
+  const o=add(parent,new THREE.TubeGeometry(curve,Math.max(8,pts.length*10),r,8,closed),m);
+  if(caps&&!closed){add(parent,SPHlo,m,pts[0].toArray(),[0,0,0],r);add(parent,SPHlo,m,pts.at(-1).toArray(),[0,0,0],r)}
+  return curve
+}
+// Gumdrops (rounded dome) and spice drops (taller), sugared.
+const gdGeo=new THREE.LatheGeometry([[0,0],[.5,0],[.53,.08],[.5,.36],[.42,.62],[.28,.82],[.12,.93],[0,.95]].map(p=>new THREE.Vector2(...p)),22);
+function gumdrop(parent,c,p,d=.065,tall=1,r=[0,0,0]){return add(parent,gdGeo,sugar(c),p,r,[d,d*tall,d])}
+// Sour candy log: sugared side, pale core showing at the ends.
+const logEnd=c=>matCache['e'+c]??=new THREE.MeshStandardMaterial({roughness:.6,map:tex(cvs(64,64,g=>{g.fillStyle='#'+new THREE.Color(c).getHexString();g.fillRect(0,0,64,64);g.fillStyle='#fff4dc';g.beginPath();g.arc(32,32,21,0,7);g.fill()}))});
+function sourLog(parent,c,p,r,len=.11,d=.048){const o=new THREE.Mesh(CYL,[sugar(c),logEnd(c),logEnd(c)]);o.position.set(...p);o.rotation.set(...r);o.scale.set(d/2,len,d/2);o.castShadow=o.receiveShadow=true;parent.add(o);return o}
+// Peppermint: a squashed sphere whose stripes meet in the middle like a starlight mint.
+const mintMat=new THREE.MeshStandardMaterial({roughness:.3,map:tex(cvs(256,64,g=>{g.fillStyle='#fff';g.fillRect(0,0,256,64);g.fillStyle='#d8222c';for(let i=0;i<12;i++){g.beginPath();const x=i*256/12;g.moveTo(x,0);g.lineTo(x+10,0);g.lineTo(x+22,64);g.lineTo(x+12,64);g.fill()}}))});
+function peppermint(parent,p,r,d=.075){return add(parent,SPH,mintMat,p,r,[d/2,d*.3,d/2])}
+// Candy cane with diagonal stripes.
+const caneTex=tex(cvs(64,64,g=>{g.fillStyle='#fff';g.fillRect(0,0,64,64);g.strokeStyle='#d3202c';g.lineWidth=14;for(let i=-2;i<4;i++){line(g,i*32-20,64,i*32+44,0)}}));
+function cane(parent,h,hook,rad,stripes){
+  const pts=[];for(let i=0;i<=6;i++)pts.push(V(0,h*i/6*.86,0));
+  for(let i=1;i<=10;i++){const a=Math.PI*i/10;pts.push(V(hook-hook*Math.cos(a),h*.86+hook*Math.sin(a),0))}
+  const t=caneTex.clone();t.needsUpdate=true;t.repeat.set(stripes,1);
+  const curve=new THREE.CatmullRomCurve3(pts);
+  const o=add(parent,new THREE.TubeGeometry(curve,90,rad,10),new THREE.MeshStandardMaterial({map:t,roughness:.35}));
+  return {o,curve}
+}
+
+// Sprinkles: instanced, grouped per kind, each with its own colour.
+const holly=new THREE.SphereGeometry(1,8,5);
+const flakeGeo=mergeGeometries([0,1,2].map(i=>new THREE.BoxGeometry(1,.12,.16).rotateY(i*Math.PI/3)));
+const caneSpr=mergeGeometries([new THREE.CylinderGeometry(.18,.18,1,6).translate(0,-.1,0),new THREE.TorusGeometry(.32,.18,5,8,Math.PI).translate(.32,.4,0)]).rotateX(Math.PI/2);
+const treeSpr=new THREE.ConeGeometry(.6,1.4,6).rotateX(Math.PI/2);
+const SPR={dot:[SPHlo,.006,[1,1,1]],leaf:[holly,.011,[1,.35,.55]],flake:[flakeGeo,.03,[1,1,1]],cane:[caneSpr,.014,[1,1,1]],tree:[treeSpr,.012,[1,1,1]],rod:[CYL,.004,[1,3.5,1]]};
+function sprinkle(parent,list,flat='y'){
+  const by={};list.forEach(it=>(by[it.k]??=[]).push(it));
+  const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),s=new THREE.Vector3(),c=new THREE.Color();
+  for(const k in by){
+    const [geo,size,sc]=SPR[k],arr=by[k];
+    const im=new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial({roughness:.45}),arr.length);
+    arr.forEach((it,i)=>{
+      const sz=size*(it.s??1);
+      if(k==='rod')e.set(Math.PI/2,0,it.a??R(0,6.3));
+      else if(flat==='y')e.set(k==='flake'?0:0,it.a??R(0,6.3),0);
+      else e.set(Math.PI/2,it.a??R(0,6.3),0,'XZY');
+      if(flat==='z'&&k==='flake')e.set(Math.PI/2,0,0);
+      q.setFromEuler(e);s.set(sc[0]*sz,sc[1]*sz,sc[2]*sz);m.compose(it.p,q,s);im.setMatrixAt(i,m);im.setColorAt(i,c.set(it.c))});
+    im.castShadow=true;parent.add(im)
+  }
+}
+
+// =====================================================================
+// THE GINGERBREAD HOUSE, from the family photos.  Model units: the house
+// is 1 unit wide (gable to gable), then scaled up to walk around.
+// Front (door) faces +z.  Left/right are as seen facing the front door.
+// =====================================================================
+const S=6;                          // 1 model unit = 6 m
+const W=1,D=1.25,TH=.04,EH=.62,RR=.46,RY=EH+RR;   // width, depth, wall thickness, eave height, ridge rise
+const A=Math.atan2(RR,W/2),RT=.045,OE=.09,OG=.065; // roof pitch, roof thickness, eave and gable overhang
+const L=(W/2+OE)/Math.cos(A),DR=D+2*OG;
+const BOARD={x0:-.86,x1:.63,z0:-.8,z1:.97,top:.02};
+const circles=[],boxes=[];
+const collider=(x,z,r)=>circles.push({x:x*S,z:z*S,r:r*S});
+
+function buildHouse(){
+  const H=new THREE.Group();
+  const icing=mat(ICING,.5);
+
+  // --- cake board, iced white ---
+  {const sh=new THREE.Shape(),{x0,x1,z0,z1}=BOARD,k=.06;
+   [[x0+k,z0],[x1-k,z0],[x1,z0+k],[x1,z1-k],[x1-k,z1],[x0+k,z1],[x0,z1-k],[x0,z0+k]].forEach(([x,z],i)=>i?sh.lineTo(x,-z):sh.moveTo(x,-z));
+   const g=new THREE.ExtrudeGeometry(sh,{depth:BOARD.top,bevelEnabled:false}).rotateX(-Math.PI/2);
+   const b=add(H,g,new THREE.MeshStandardMaterial({color:0xf4f6fa,roughness:.9,bumpMap:noiseBump,bumpScale:2}));b.castShadow=false}
+  const B=BOARD.top;
+
+  // --- walls ---
+  const wallShape=(w,h,peak)=>{const s=new THREE.Shape();s.moveTo(-w/2,0);s.lineTo(w/2,0);s.lineTo(w/2,h);if(peak)s.lineTo(0,h+peak);s.lineTo(-w/2,h);s.closePath();return s};
+  const frontMat=gbMat(1,1.1,planks),brickF=gbMat(1,1.1,bricks),brickS=gbMat(1.25,.66,bricks);
+  function wall(shape,m,u0,uS,vS){const g=new THREE.ExtrudeGeometry(shape,{depth:TH,bevelEnabled:true,bevelThickness:.006,bevelSize:.006,bevelSegments:1});planarUV(g,u0,0,uS,vS);const grp=new THREE.Group();add(grp,g,m).position.y=B;H.add(grp);return grp}
+  const front=wall(wallShape(W,EH,RR),frontMat,-.5,1,1.1);front.position.z=D/2-TH;
+  const back=wall(wallShape(W,EH,RR),brickF,-.5,1,1.1);back.rotation.y=Math.PI;back.position.z=-D/2+TH;
+  const right=wall(wallShape(D-2*TH,EH,0),brickS,-.625,1.25,.66);right.rotation.y=Math.PI/2;right.position.x=W/2-TH;
+  const left=wall(wallShape(D-2*TH,EH,0),brickS,-.625,1.25,.66);left.rotation.y=-Math.PI/2;left.position.x=-W/2+TH;
+  // In each wall group, the outside face is at local z = TH and local y includes the board.
+  const fz=TH+.004;
+  // icing beads where the walls meet the board, and at the corners
+  for(const [x,z] of [[-.5,-.625],[.5,-.625],[.5,.625],[-.5,.625]])tube(H,[V(x,B,z),V(x,B+EH*.5,z+R(-.003,.003)),V(x,B+EH,z)],.012,icing);
+  tube(H,[V(-.52,B+.006,.64),V(0,B+.01,.645),V(.52,B+.006,.64),V(.52,B+.008,0),V(.52,B+.006,-.64),V(0,B+.01,-.645),V(-.52,B+.006,-.64),V(-.52,B+.008,0)],.014,icing,false,true);
+
+  // --- FRONT: arched door, wreath, striped awning, red dots, icing squiggles ---
+  {
+    const dw=.25,dh=.3;const s=new THREE.Shape();s.moveTo(-dw/2,0);s.lineTo(dw/2,0);s.lineTo(dw/2,dh);s.absarc(0,dh,dw/2,0,Math.PI,false);s.lineTo(-dw/2,0);
+    const g=new THREE.ExtrudeGeometry(s,{depth:.02,bevelEnabled:true,bevelThickness:.005,bevelSize:.005,bevelSegments:2});planarUV(g,-dw/2,0,dw,dh+dw/2);
+    const door=add(front,g,gbMat(.25,.43,doorLines,'#bf8448'));door.position.set(0,B+.004,fz-.004);
+    const dz=fz+.022;
+    // wreath: green ring of piped leaves with red berries and a red bow
+    const wy=B+.27;
+    add(front,new THREE.TorusGeometry(.05,.017,10,28),mat(0x1f7a2e,.6),[0,wy,dz+.01]);
+    const wl=[];for(let i=0;i<34;i++){const a=i/34*6.283,rr=.05+R(-.012,.012);wl.push({k:'leaf',p:V(Math.cos(a)*rr,wy+Math.sin(a)*rr,dz+.026),c:pick([0x1f7a2e,0x2e9a3a,0x197028]),s:1.1})}
+    for(let i=0;i<9;i++){const a=R(0,6.28);wl.push({k:'dot',p:V(Math.cos(a)*.05,wy+Math.sin(a)*.05,dz+.03),c:C.red,s:1.3})}
+    sprinkle(front,wl,'z');
+    add(front,SPH,mat(C.red,.45),[-.018,wy+.045,dz+.03],[0,0,.5],[.018,.011,.01]);
+    add(front,SPH,mat(C.red,.45),[.018,wy+.045,dz+.03],[0,0,-.5],[.018,.011,.01]);
+    add(front,SPH,mat(C.red,.45),[0,wy+.045,dz+.033],[0,0,0],.008);
+    tube(front,[V(-.004,wy+.04,dz+.03),V(-.012,wy+.01,dz+.03),V(-.02,wy-.02,dz+.03)],.005,mat(C.red,.45));
+    tube(front,[V(.004,wy+.04,dz+.03),V(.012,wy+.01,dz+.03),V(.016,wy-.02,dz+.03)],.005,mat(C.red,.45));
+    // white icing arch over the wreath, and a white scribble near the foot of the door
+    const arch=[];for(let i=0;i<=12;i++){const a=Math.PI*i/12;arch.push(V(Math.cos(a)*.075,wy+.035+Math.sin(a)*.05,dz+.006))}tube(front,arch,.007,icing);
+    const scr=[];for(let i=0;i<=14;i++)scr.push(V(-.09+i*.013,B+.06+Math.sin(i*1.9)*.012+(i%3)*.004,dz+.006));tube(front,scr,.005,icing);
+    // striped awning above the door: red and white piped stripes, scalloped white top
+    const ay0=B+.47,ay1=B+.575,aw=.34,n=9;
+    for(let i=0;i<n;i++){const x=-aw/2+aw*(i+.5)/n;tube(front,[V(x,ay1,fz+.012),V(x,(ay0+ay1)/2,fz+.032),V(x,ay0,fz+.048)],.017,mat(i%2?ICING:C.red,.45))}
+    for(let i=0;i<=10;i++)add(front,SPHlo,icing,[-aw/2+aw*i/10,ay1+.006,fz+.014],[0,0,0],[.02,.016,.016]);
+    gumdrop(front,C.red,[0,ay1+.014,fz+.03],.07,.95,[.15,0,0]);
+    cane(front,.05,.012,.0045,4).o.position.set(.015,ay1+.03,fz+.06);
+    // red dots piped on either side of the door
+    const dots=[];
+    for(const sx of[-1,1])for(let i=0;i<7;i++)dots.push({k:'dot',p:V(sx*R(.16,.27),B+R(.06,.46),fz+.004),c:C.red,s:R(1.2,1.6)});
+    sprinkle(front,dots,'z');
+    // icing squiggles on the gable and long drips under the rakes
+    tube(front,[V(-.22,B+.78,fz+.006),V(-.15,B+.82,fz+.006),V(-.09,B+.77,fz+.006),V(-.02,B+.84,fz+.006),V(.06,B+.78,fz+.006),V(.12,B+.83,fz+.006),V(.2,B+.79,fz+.006)],.012,icing);
+    tube(front,[V(-.13,B+.72,fz+.006),V(-.16,B+.68,fz+.006),V(-.12,B+.64,fz+.006)],.01,icing);
+    gumdrop(front,C.red,[-.02,B+.72,fz+.03],.055,1,[1.3,0,0]);
+    cane(front,.05,.012,.0045,4).o.position.set(-.01,B+.74,fz+.05);
+    for(const [x,len] of [[-.38,.12],[-.3,.06],[.3,.1],[.39,.16],[.22,.05],[-.43,.2],[.44,.22]]){
+      const top=B+EH+(W/2-Math.abs(x))*Math.tan(A)-.01;tube(front,[V(x,top,fz+.006),V(x+.004,top-len*.6,fz+.006),V(x,top-len,fz+.006)],.009,icing)}
+  }
+
+  // --- BACK: brick gable with icing snow ledges, red gumdrop under the peak ---
+  {const z=fz+.004;
+   for(const [x,y,w] of [[-.2,.34,.17],[.2,.37,.16],[0,.25,.1]])add(back,SPH,icing,[x,B+y,z],[0,0,R(-.08,.08)],[w/2,.032,.02]);
+   tube(back,[V(-.015,B+.3,z+.01),V(0,B+.33,z+.01),V(.012,B+.31,z+.01),V(0,B+.29,z+.01)],.004,mat(C.red,.45),true);
+   gumdrop(back,C.red,[-.02,B+.83,z+.02],.06,1,[1.4,0,0]);
+   add(back,SPH,icing,[-.02,B+.79,z],[0,0,0],[.07,.022,.012]);
+   tube(back,[V(-.06,B+.78,z+.004),V(-.06,B+.72,z+.004),V(-.058,B+.69,z+.004)],.008,icing);
+  }
+  // --- SIDES: brick walls with icing snow patches ---
+  for(const [x,y] of [[.3,.33],[-.12,.3],[-.42,.36]])add(left,SPH,icing,[x,B+y,fz+.004],[0,0,R(-.1,.1)],[.075,.032,.02]);
+  add(left,SPH,icing,[.05,B+.18,fz+.004],[0,0,.3],[.05,.02,.012]);
+  for(const [x,y] of [[.25,.35],[-.25,.32]])add(right,SPH,icing,[x,B+y,fz+.004],[0,0,R(-.1,.1)],[.07,.03,.02]);
+
+  // --- ROOF: two slabs; left one with rectangular shingles and three icing garlands,
+  //     right one with pressed hex shingles, a peppermint, snow blobs and the chimney ---
+  const slabs={};
+  for(const s of[1,-1]){
+    const g=new THREE.Group();g.position.set(0,B+RY,0);g.rotation.z=-s*A;H.add(g);slabs[s]=g;
+    const m=s>0?gbMat(L,DR,hexShingles):gbMat(L,DR,rectShingles);
+    add(g,new THREE.BoxGeometry(L,RT,DR),m,[s*L/2,RT/2,0]);
+    // thick white icing along the rakes (front and back edges) and the eave
+    const rp=(u,z,h=0)=>V(s*u,RT+h,z);
+    for(const z of[DR/2,-DR/2]){const pts=[];for(let i=0;i<=8;i++)pts.push(V(s*L*i/8,RT*.6+R(-.003,.003),z+Math.sign(z)*.008));tube(g,pts,.028,icing)}
+    {const pts=[];for(let i=0;i<=10;i++)pts.push(V(s*(L-.005),RT*.55,-DR/2+DR*i/10+R(-.004,.004)));tube(g,pts,.022,icing)}
+    const spr=[];
+    for(const z of[DR/2,-DR/2])for(let i=0;i<16;i++){const u=R(.04,L-.02);spr.push({k:rnd()<.55?'dot':'leaf',p:V(s*u,RT+.03+R(-.004,.004),z+R(-.012,.012)),c:rnd()<.55?C.red:C.green,s:R(1.1,1.5)})}
+    for(let i=0;i<26;i++)spr.push({k:pick(['dot','dot','leaf','tree']),p:V(s*(L+.004),RT+.025,R(-DR/2,DR/2)),c:pick([C.red,C.green]),s:R(1.1,1.4)});
+    if(s<0){
+      // three scalloped garlands of white icing, studded with red dots and green holly
+      for(const u0 of [.2,.38,.56]){
+        const n=7,pts=[],z0=-DR/2+.07,z1=DR/2-.07;
+        for(let i=0;i<=n*8;i++){const f=i/(n*8),fr=(f*n)%1;pts.push(rp(u0+.045*Math.sin(Math.PI*fr),z0+(z1-z0)*f,.006))}
+        tube(g,pts,.0085,icing,true);
+        for(let i=0;i<n*4;i++){const f=(i+.5)/(n*4),fr=(f*n)%1;spr.push({k:i%3?'dot':'leaf',p:rp(u0+.045*Math.sin(Math.PI*fr)+R(-.006,.006),z0+(z1-z0)*f,.014),c:i%3?C.red:pick([C.green,C.red]),s:R(1.1,1.5)})}
+      }
+      sourLog(g,C.red,[s*.64,RT+.026,-.38],[Math.PI/2,0,.4]);
+      gumdrop(g,C.orange,[s*.42,RT,.06],.06,1);
+    }else{
+      peppermint(g,[s*.44,RT+.018,-.04],[0,0,0],.085);
+      for(const [u,z,w] of [[.56,-.3,.07],[.5,.06,.05],[.32,-.46,.05],[.63,.2,.06],[.2,-.18,.04],[.66,-.5,.04]])add(g,SPH,icing,[s*u,RT+.004,z],[0,R(0,3),0],[w,.012,w*.6]);
+      // two strings of candy-cane and tree sprinkles on a thin icing line
+      for(const str of [[[.28,.12],[.42,.2],[.55,.16],[.7,.26]],[[.24,-.06],[.33,-.2],[.4,-.28],[.47,-.22]]]){
+        const pts=str.map(([u,z])=>rp(u,z,.004));const cv=tube(g,pts,.004,icing,false);
+        for(let i=0;i<14;i++)spr.push({k:i%2?'cane':'tree',p:cv.getPoint(i/13).add(V(0,.008,0)),c:i%2?C.red:C.green,s:1.2})}
+      gumdrop(g,C.orange,[s*(L-.04),RT,-DR/2+.06],.06,1.2,[0,0,-s*.5]);
+      gumdrop(g,C.red,[s*(L-.03),RT-.01,-DR/2+.13],.06,1.2,[0,0,-s*.6]);
+    }
+    gumdrop(g,C.red,[s*(L-.02),RT-.005,DR/2-.04],.055,1.2,[0,0,-s*.6]);
+    if(s<0)gumdrop(g,C.red,[s*(L-.02),RT-.005,-DR/2+.04],.055,1.2,[0,0,-s*.6]);
+    sprinkle(g,spr,'y');
+  }
+
+  // --- ridge: thick white icing with a red sprinkle stripe, piled with candy ---
+  const ry=B+RY+RT/Math.cos(A);
+  tube(H,[V(0,ry-.01,-DR/2-.01),V(0,ry,0),V(0,ry-.01,DR/2+.01)],.042,icing);
+  {const spr=[];for(let i=0;i<60;i++)spr.push({k:'rod',p:V(R(-.012,.012),ry+.042,R(-DR/2,DR/2)),c:rnd()<.8?C.red:C.green,s:R(1,1.4),a:R(-.3,.3)});sprinkle(H,spr)}
+  const top=ry+.03;
+  for(const [z,c,t] of [[.3,C.lime,1.35],[.12,C.lime,1.35],[-.08,C.lime,1.35],[-.2,C.purple,1.1],[-.32,C.lime,1.35],[-.47,C.lime,1.35],[-.6,C.purple,1.1]])gumdrop(H,c,[R(-.02,.02),top,z],.062,t,[R(-.15,.15),0,R(-.15,.15)]);
+  sourLog(H,0xf29b55,[.02,top+.02,.52],[Math.PI/2+.2,0,.3]);
+  sourLog(H,C.red,[-.04,top+.022,.47],[0,0,Math.PI/2-.2]);
+  sourLog(H,C.yellow,[.06,top+.045,.4],[.5,0,-.35]);
+  gumdrop(H,C.orange,[-.05,top,.6],.06,1.3,[.3,0,.4]);
+  tube(H,[V(.03,top+.01,.62),V(.05,top+.04,.66),V(.04,top+.07,.63)],.012,mat(0xf7d3dc,.5));
+
+  // --- chimney on the right slab near the front, dripping icing, red logs on top ---
+  {const x=.2,z=.4,surf=ry-x*Math.tan(A),h=.27,y0=surf-.06;
+   const ch=new THREE.Group();ch.position.set(x,y0,z);H.add(ch);
+   add(ch,new THREE.BoxGeometry(.13,h,.12),gbMat(.4,.4,bricks),[0,h/2,0]);
+   add(ch,new THREE.BoxGeometry(.15,.028,.14),icing,[0,h+.01,0]);
+   for(const [dx,dz,len] of [[-.066,.02,.08],[-.066,-.03,.12],[.066,.0,.07],[.03,.061,.1],[-.03,.061,.06],[0,-.061,.09],[-.04,-.061,.13]]){
+     tube(ch,[V(dx,h+.005,dz),V(dx*1.02,h-len*.5,dz*1.02),V(dx,h-len,dz)],.009,icing)}
+   sourLog(ch,C.red,[0,h+.05,.026],[0,0,Math.PI/2],.12,.05);
+   sourLog(ch,C.red,[0,h+.05,-.026],[0,0,Math.PI/2],.12,.05);
+   sprinkle(ch,[{k:'flake',p:V(0,h+.08,0),c:C.blue,s:1.1}]);
+  }
+
+  // --- sugar moose face at the front peak ---
+  {const m=new THREE.Group();m.position.set(0,ry-.02,DR/2+.03);m.rotation.x=-.35;H.add(m);
+   add(m,SPH,mat(0x9e6c3c,.6),[0,0,0],[0,0,0],[.05,.056,.025]);
+   add(m,SPH,mat(0xf2d36b,.55),[0,-.035,.016],[0,0,0],[.036,.028,.018]);
+   for(const x of[-.012,.012])add(m,SPH,mat(C.red,.4),[x,-.04,.033],[0,0,0],.0055);
+   for(const x of[-.02,.02]){add(m,SPH,mat(0xffffff,.3),[x,.012,.02],[0,0,0],.008);add(m,SPH,mat(C.black,.3),[x,.012,.026],[0,0,0],.0045)}
+   for(const x of[-1,1]){add(m,SPH,mat(C.pink,.55),[x*.06,.05,-.005],[0,0,x*.6],[.04,.022,.01]);add(m,SPH,mat(0x9e6c3c,.6),[x*.035,.04,.0],[0,0,0],.012)}
+   sprinkle(m,[{k:'leaf',p:V(-.02,.055,.02),c:C.green,s:1.4},{k:'dot',p:V(.0,.06,.02),c:C.red,s:1.8},{k:'dot',p:V(.012,.055,.02),c:C.red,s:1.8}],'z');
+  }
+
+  // --- the Christmas-tree cookie standing at the front right, top broken off ---
+  {const s=new THREE.Shape();const P=[[-.03,0],[.03,0],[.03,.04],[.16,.04],[.07,.16],[.13,.16],[.055,.28],[.1,.28],[.04,.37],[.025,.4],[.005,.385],[-.012,.41],[-.03,.38],[-.04,.37],[-.1,.28],[-.055,.28],[-.13,.16],[-.07,.16],[-.16,.04],[-.03,.04]];
+   P.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));
+   const g=new THREE.ExtrudeGeometry(s,{depth:.025,bevelEnabled:true,bevelThickness:.004,bevelSize:.004,bevelSegments:1});planarUV(g,-.16,0,.32,.42);
+   const t=new THREE.Group();t.position.set(.6,B,.52);t.rotation.y=Math.PI/2;H.add(t);
+   add(t,g,gbMat(.32,.42,null));
+   add(t,new THREE.BoxGeometry(.06,.035,.03),new THREE.MeshStandardMaterial({color:0x8a5a2c,roughness:1,bumpMap:noiseBump,bumpScale:6}),[.0,.39,.012],[0,0,.2]);
+   const fz2=.03,spr=[];
+   const gl=tube(t,[V(-.11,.07,fz2),V(-.03,.12,fz2),V(.06,.08,fz2),V(.1,.13,fz2)],.004,icing,false);
+   const gl2=tube(t,[V(-.08,.2,fz2),V(0,.25,fz2),V(.06,.21,fz2)],.004,icing,false);
+   for(let i=0;i<11;i++)spr.push({k:i%2?'cane':'leaf',p:gl.getPoint(i/10).add(V(0,0,.006)),c:i%2?C.red:C.green,s:1.3});
+   for(let i=0;i<7;i++)spr.push({k:i%2?'cane':'leaf',p:gl2.getPoint(i/6).add(V(0,0,.006)),c:i%2?C.red:C.green,s:1.3});
+   spr.push({k:'flake',p:V(-.09,.3,fz2+.004),c:C.blue,s:1},{k:'flake',p:V(.08,.03,fz2+.004),c:0xffffff,s:.9});
+   for(let i=0;i<6;i++)spr.push({k:'dot',p:V(R(-.08,.08),R(.05,.3),fz2+.002),c:C.red,s:1.3});
+   sprinkle(t,spr,'z');
+   tube(t,[V(-.04,.12,fz2),V(-.06,.17,fz2),V(-.02,.15,fz2),V(-.04,.21,fz2),V(.01,.18,fz2)],.009,mat(C.red,.45));
+   boxes.push({x0:.58*S,x1:.66*S,z0:.36*S,z1:.68*S,top:.42*S});
+  }
+
+  // --- leaning gingerbread plank on the left side, striped with red icing ---
+  {const p=new THREE.Group();p.position.set(-.6,B+.12,-.06);p.rotation.set(0,.25,-.58);H.add(p);
+   add(p,new THREE.BoxGeometry(.055,.29,.02),gbMat(.1,.3,null),[0,0,0]);
+   for(let i=0;i<5;i++)tube(p,[V(-.022,-.1+i*.05,.012),V(.0,-.09+i*.05,.014),V(.022,-.105+i*.05,.012)],.005,mat(C.red,.45));
+   sprinkle(p,[{k:'flake',p:V(0,.12,.012),c:C.blue,s:.9},{k:'leaf',p:V(.01,-.13,.012),c:C.green,s:1.4}],'z');
+   collider(-.6,-.06,.06)}
+
+  // --- sugar figures on the board ---
+  // bear, sitting just right of the door
+  {const g=new THREE.Group();g.position.set(.28,B,.74);H.add(g);
+   add(g,new THREE.BoxGeometry(.09,.012,.07),sugar(0xf0a640),[0,.006,0]);
+   const br=mat(0x6e3b1f,.6);
+   add(g,SPH,br,[0,.06,0],[0,0,0],[.048,.054,.04]);
+   add(g,SPH,mat(0xf2d06b,.5),[0,.055,.033],[0,0,0],[.026,.032,.012]);
+   add(g,SPH,br,[0,.13,.005],[0,0,0],.04);
+   add(g,SPH,mat(0xd9ad78,.5),[0,.12,.037],[0,0,0],[.018,.014,.012]);
+   add(g,SPH,mat(C.black,.3),[0,.126,.048],[0,0,0],.006);
+   for(const x of[-.014,.014])add(g,SPH,mat(C.black,.3),[x,.142,.034],[0,0,0],.0045);
+   for(const x of[-.03,.03])add(g,SPH,br,[x,.165,0],[0,0,0],[.014,.014,.008]);
+   for(const x of[-.032,.032]){add(g,SPH,br,[x,.022,.03],[0,0,0],.017);add(g,SPH,br,[x*1.3,.075,.018],[0,0,0],[.013,.022,.013])}
+   sprinkle(g,[{k:'leaf',p:V(.03,.18,.008),c:C.green,s:1.3},{k:'dot',p:V(.022,.176,.012),c:C.red,s:2},{k:'dot',p:V(.034,.172,.014),c:C.red,s:2}],'z');
+   collider(.28,.74,.06)}
+  // reindeer with a red scarf at the front-left corner
+  {const g=new THREE.Group();g.position.set(-.56,B,.8);g.rotation.y=.6;H.add(g);
+   const fur=mat(0xb57a45,.6);
+   sourLog(g,C.red,[0,.02,0],[0,0,Math.PI/2],.1,.04);
+   add(g,new THREE.CapsuleGeometry(.025,.06,6,12),fur,[0,.1,-.005],[Math.PI/2,0,0]);
+   for(const [x,z] of [[-.016,.03],[.016,.03],[-.016,-.035],[.016,-.035]])add(g,CYL,fur,[x,.065,z],[0,0,0],[.006,.06,.006]);
+   add(g,SPH,fur,[0,.17,.045],[0,0,0],.025);
+   add(g,SPH,mat(0xd9ad78,.5),[0,.163,.068],[0,0,0],[.014,.012,.014]);
+   add(g,SPH,mat(C.red,.35),[0,.166,.082],[0,0,0],.008);
+   for(const x of[-.011,.011])add(g,SPH,mat(C.black,.3),[x,.18,.064],[0,0,0],.0035);
+   for(const x of[-1,1])add(g,SPH,mat(C.pink,.55),[x*.03,.205,.04],[0,0,x*.7],[.028,.014,.008]);
+   add(g,new THREE.TorusGeometry(.019,.007,6,14),mat(C.red,.5),[0,.138,.035],[1.1,0,0]);
+   add(g,SPH,mat(C.red,.5),[.012,.12,.05],[0,0,0],[.007,.02,.005]);
+   add(g,SPH,mat(0xffffff,.5),[0,.115,-.045],[0,0,0],.008);
+   collider(-.56,.8,.06)}
+  // fox, sitting on the left side
+  {const g=new THREE.Group();g.position.set(-.67,B,.36);g.rotation.y=-Math.PI/2+.4;H.add(g);
+   const o=mat(0xf07a1c,.55),w=mat(0xfff8ee,.5);
+   add(g,SPH,o,[0,.05,0],[0,0,0],[.042,.05,.036]);
+   add(g,SPH,w,[0,.05,.026],[0,0,0],[.022,.034,.014]);
+   add(g,SPH,o,[0,.115,.006],[0,0,0],[.038,.034,.034]);
+   for(const x of[-.016,.016])add(g,SPH,w,[x,.105,.03],[0,0,0],[.016,.012,.012]);
+   add(g,SPH,mat(C.black,.3),[0,.108,.044],[0,0,0],.005);
+   for(const x of[-.014,.014])add(g,SPH,mat(C.black,.3),[x,.122,.034],[0,0,0],.0045);
+   for(const x of[-1,1]){add(g,CONE,o,[x*.022,.155,0],[0,0,x*-.35],[.013,.035,.01]);add(g,CONE,mat(0x3a2418,.6),[x*.026,.168,0],[0,0,x*-.35],[.006,.012,.005])}
+   const tl=tube(g,[V(.03,.02,-.02),V(.06,.03,.0),V(.055,.02,.04),V(.03,.012,.055)],.014,o,false);
+   add(g,SPH,w,tl.getPoint(1).toArray(),[0,0,0],.015);
+   collider(-.67,.36,.06)}
+  // peppermint standing on edge by the fox
+  peppermint(H,[-.68,B+.037,.18],[Math.PI/2,0,Math.PI/2],.075);collider(-.68,.18,.04);
+  // campfire at the foot of the back wall
+  {const g=new THREE.Group();g.position.set(0,B,-.69);H.add(g);
+   for(let i=0;i<8;i++){const a=i/8*6.283;add(g,SPHlo,mat(0x5a3324,.8),[Math.cos(a)*.035,.008,Math.sin(a)*.025],[0,0,0],.011)}
+   for(let i=0;i<3;i++)add(g,CYL,mat(0x7a4424,.8),[0,.018,0],[Math.PI/2,i*1.05,.3],[.008,.06,.008]);
+   const fl=add(g,CONE,new THREE.MeshStandardMaterial({color:0xff8a2a,emissive:0xff6a10,emissiveIntensity:1.6,roughness:.5}),[0,.05,0],[0,0,0],[.022,.06,.022]);
+   add(g,CONE,new THREE.MeshStandardMaterial({color:0xffe27a,emissive:0xffd040,emissiveIntensity:2,roughness:.5}),[0,.045,.006],[0,0,0],[.012,.04,.012]);
+   fl.castShadow=false;
+   const pl=new THREE.PointLight(0xff9a40,25,9,2);pl.position.set(0,.09,.02);g.add(pl);fireLight=pl;
+   collider(0,-.69,.05)}
+  // loose gumdrops and candy on the board
+  for(const [x,z,c] of [[-.66,.78,C.purple],[-.6,.86,C.purple],[-.48,.86,C.lime],[.52,-.72,C.lime],[-.66,-.7,C.lime],[-.41,.9,C.orange],[-.74,.32,0x2b2b48]]){gumdrop(H,c,[x,B,z],.06,1.15,[0,R(0,3),0]);collider(x,z,.035)}
+  sourLog(H,C.red,[-.45,B+.02,.79],[0,.3,Math.PI/2],.09,.04);
+  // board decorations: green icing and blue snowflakes in front of the door, scattered sprinkles
+  {const spr=[];
+   for(let i=0;i<7;i++)add(H,SPH,mat(0x3aa04a,.55),[R(-.22,.2),B+.002,R(.72,.86)],[0,R(0,3),0],[R(.02,.05),.004,R(.008,.02)]);
+   for(const [x,z] of [[-.12,.8],[.0,.84],[.12,.79],[-.2,.88]])spr.push({k:'flake',p:V(x,B+.004,z),c:pick([C.blue,0xffffff,C.blue]),s:1.2});
+   for(let i=0;i<70;i++){const side=rnd();const x=side<.4?R(-.82,-.55):side<.7?R(-.3,.5):R(.55,.6),z=side<.4?R(-.7,.9):side<.7?R(.68,.94):R(-.6,.9);spr.push({k:pick(['dot','leaf','tree','cane']),p:V(x,B+.003,z),c:pick([C.red,C.green,C.red]),s:R(1,1.4)})}
+   for(let i=0;i<5;i++)add(H,SPH,mat(0xd8323a,.5),[R(-.8,.55),B+.001,R(-.75,.9)],[0,R(0,3),0],[R(.01,.03),.003,R(.006,.012)]);
+   for(let i=0;i<14;i++)add(H,SPH,icing,[R(-.84,.6)*(rnd()<.5?1:.98),B+.004,R(-.78,.95)],[0,R(0,3),0],[R(.015,.04),R(.006,.014),R(.012,.025)]);
+   sprinkle(H,spr,'y')}
+
+  H.scale.setScalar(S);
+  boxes.push({x0:-.5*S-.05,x1:.5*S+.05,z0:-.625*S-.05,z1:.625*S+.12,top:RY*S});
+  return H
+}
+let fireLight=null;
+
+// ---------- sky, moon, stars ----------
+const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
+  uniforms:{top:{value:new THREE.Color(0x0c1236)},mid:{value:new THREE.Color(0x353a78)},bot:{value:new THREE.Color(0xc49ab2)}},
+  vertexShader:'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform vec3 top,mid,bot;varying vec3 vP;void main(){float h=vP.y;vec3 c=mix(mid,top,pow(clamp(h*1.5,0.,1.),.7));c=mix(bot,c,smoothstep(-.03,.22,h));gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
+const sky=new THREE.Mesh(new THREE.SphereGeometry(700,32,16),skyMat);scene.add(sky);
+{const n=1600,p=new Float32Array(n*3);for(let i=0;i<n;i++){const u=R(.12,1),th=R(0,6.283),r=650,s=Math.sqrt(1-u*u);p.set([Math.cos(th)*s*r,u*r,Math.sin(th)*s*r],i*3)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));
+ const stars=new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false,fog:false,transparent:true,opacity:.85}));sky.add(stars)}
+const moonDir=V(-.45,.42,-.78).normalize();
+const moon=new THREE.Mesh(new THREE.SphereGeometry(16,24,16),new THREE.MeshBasicMaterial({color:0xfff6e0,fog:false}));moon.position.copy(moonDir).multiplyScalar(620);sky.add(moon);
+const moonGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xd8dcff,transparent:true,opacity:.55,depthWrite:false,fog:false}));moonGlow.scale.setScalar(150);moonGlow.position.copy(moon.position);sky.add(moonGlow);
+
+// ---------- lights ----------
+scene.add(new THREE.HemisphereLight(0xa9b8ff,0x4a3d5c,1.25));
+const moonLight=new THREE.DirectionalLight(0xcfdcff,1.7);
+moonLight.position.copy(moonDir).multiplyScalar(60);moonLight.castShadow=true;
+Object.assign(moonLight.shadow.camera,{left:-30,right:30,top:30,bottom:-30,near:1,far:160});
+moonLight.shadow.mapSize.set(2048,2048);moonLight.shadow.bias=-.0004;moonLight.shadow.normalBias=.04;
+scene.add(moonLight,moonLight.target);
+
+// ---------- terrain ----------
+const POND={x:-30,z:22,r:10},ICE=-.22;
+const inBoard=(x,z)=>x>BOARD.x0*S&&x<BOARD.x1*S&&z>BOARD.z0*S&&z<BOARD.z1*S;
+function terrain(x,z){
+  const r=Math.hypot(x,z);
+  let h=(Math.sin(x*.045)*Math.cos(z*.05)*2.6+Math.sin(x*.11+z*.07)*1.1+Math.cos(z*.13-x*.04)*.7)*sm(13,48,r);
+  h+=sm(90,170,r)*26*(.7+.3*Math.sin(Math.atan2(z,x)*5+1));
+  const pd=Math.hypot(x-POND.x,z-POND.z),pf=sm(POND.r+6,POND.r-1,pd);
+  return h*(1-pf)+(-.6)*pf
+}
+function groundH(x,z){if(inBoard(x,z))return BOARD.top*S;const h=terrain(x,z);return Math.hypot(x-POND.x,z-POND.z)<POND.r?Math.max(h,ICE):h}
+{
+  const g=new THREE.PlaneGeometry(420,420,240,240).rotateX(-Math.PI/2);
+  const p=g.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,terrain(p.getX(i),p.getZ(i)));
+  g.computeVertexNormals();
+  const snowBump=noiseBump.clone();snowBump.needsUpdate=true;snowBump.repeat.set(140,140);
+  const ground=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xeef2fb,roughness:.92,bumpMap:snowBump,bumpScale:.8}));
+  ground.receiveShadow=true;scene.add(ground);
+  const ice=new THREE.Mesh(new THREE.CircleGeometry(POND.r,48).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0xa9c8e6,roughness:.12,metalness:.2}));
+  ice.position.set(POND.x,ICE,POND.z);ice.receiveShadow=true;scene.add(ice);
+}
+
+// ---------- pine forest (instanced, all parts share one matrix per tree) ----------
+{
+  const parts=[
+    [new THREE.CylinderGeometry(.22,.3,1.4,7).translate(0,.7,0),0x4a3020],
+    [new THREE.ConeGeometry(2.1,2.8,9).translate(0,2.4,0),0x1d4a36],
+    [new THREE.ConeGeometry(1.65,2.4,9).translate(0,3.9,0),0x205239],
+    [new THREE.ConeGeometry(1.15,2,9).translate(0,5.2,0),0x235a3d],
+    [new THREE.ConeGeometry(1.0,1.15,9).translate(0,3.18,0),0xf2f5fc],
+    [new THREE.ConeGeometry(.78,1.0,9).translate(0,4.6,0),0xf2f5fc],
+    [new THREE.ConeGeometry(.55,.85,9).translate(0,5.78,0),0xf2f5fc]];
+  const trees=[];
+  for(let tries=0;trees.length<340&&tries<6000;tries++){
+    const r=R(22,150),a=R(0,6.283),x=Math.cos(a)*r,z=Math.sin(a)*r;
+    if(Math.hypot(x-POND.x,z-POND.z)<POND.r+3)continue;
+    if(Math.abs(x)<6&&z>0&&z<46)continue;
+    if(trees.some(t=>(t.x-x)**2+(t.z-z)**2<9))continue;
+    trees.push({x,z,s:R(.8,1.7)*(r>90?1.3:1)})
+  }
+  const m=new THREE.Matrix4(),q=new THREE.Quaternion();
+  for(const [geo,col] of parts){
+    const im=new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial({color:col,roughness:.9,flatShading:true}),trees.length);
+    trees.forEach((t,i)=>{q.setFromAxisAngle(V(0,1,0),t.x*7.1+t.z*3.3);m.compose(V(t.x,terrain(t.x,t.z)-.1,t.z),q,V(t.s,t.s,t.s));im.setMatrixAt(i,m)});
+    im.castShadow=true;im.receiveShadow=true;scene.add(im)
+  }
+  trees.forEach(t=>circles.push({x:t.x,z:t.z,r:.45*t.s}));
+}
+
+// ---------- candy-cane lamp posts along the path to the door ----------
+const lamps=[];
+for(const [x,z,side] of [[-3.4,9,1],[3.4,9,-1],[-3.4,16,1],[3.4,16,-1],[-3.4,23,1],[3.4,23,-1]]){
+  const g=new THREE.Group();g.position.set(x,terrain(x,z),z);g.rotation.y=side>0?0:Math.PI;scene.add(g);
+  const {curve}=cane(g,3.3,.45,.09,26);
+  const tip=curve.getPoint(1);
+  add(g,CYL,mat(0x333333,.4),[tip.x,tip.y-.12,0],[0,0,0],[.015,.25,.015]);
+  add(g,SPH,new THREE.MeshStandardMaterial({color:0xffd9a0,emissive:0xffb050,emissiveIntensity:2.2}),[tip.x,tip.y-.36,0],[0,0,0],.16);
+  const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffc070,transparent:true,opacity:.7,depthWrite:false,blending:THREE.AdditiveBlending}));gl.scale.setScalar(1.6);gl.position.set(tip.x,tip.y-.36,0);g.add(gl);
+  const pl=new THREE.PointLight(0xffb866,22,14,2);pl.position.set(tip.x,tip.y-.5,0);g.add(pl);lamps.push(pl);
+  circles.push({x,z,r:.25});
+}
+// warm floodlights on the house, as if from the lamp posts and the woods
+for(const [x,y,z,i] of [[9,2,16,120],[-12,3,-10,90],[14,4,-8,80]]){
+  const sl=new THREE.SpotLight(0xffe2b8,i,45,.55,.6,1.6);sl.position.set(x,y,z);sl.target.position.set(0,3,0);scene.add(sl,sl.target)}
+
+// ---------- a snowman by the path ----------
+{const g=new THREE.Group(),x=7.5,z=13;g.position.set(x,terrain(x,z),z);g.rotation.y=-.6;scene.add(g);
+ const sn=mat(0xf6f8ff,.85);
+ add(g,SPH,sn,[0,.7,0],[0,0,0],.8);add(g,SPH,sn,[0,1.75,0],[0,0,0],.56);add(g,SPH,sn,[0,2.55,0],[0,0,0],.38);
+ for(const x2 of[-.13,.13])add(g,SPH,mat(C.black,.5),[x2,2.65,.34],[0,0,0],.045);
+ for(let i=0;i<3;i++)add(g,SPH,mat(C.black,.5),[0,1.55+i*.2,.53-i*.03],[0,0,0],.05);
+ add(g,CONE,mat(0xf07a1c,.5),[0,2.55,.5],[Math.PI/2,0,0],[.06,.3,.06]);
+ add(g,new THREE.TorusGeometry(.4,.09,8,20),mat(C.red,.7),[0,2.2,0],[Math.PI/2,0,0]);
+ for(const sx of[-1,1])add(g,CYL,mat(0x4a3020,.8),[sx*.85,1.95,0],[0,0,sx*1.0],[.03,.9,.03]);
+ circles.push({x,z,r:.9})}
+
+const house=buildHouse();scene.add(house);
+
+// ---------- falling snow ----------
+const SN=isTouch?2500:6000,snowBox=90,snowH=40;
+const snowPos=new Float32Array(SN*3),snowSeed=new Float32Array(SN);
+for(let i=0;i<SN;i++){snowPos.set([R(-1,1)*snowBox/2,R(0,snowH),R(-1,1)*snowBox/2],i*3);snowSeed[i]=R(0,100)}
+const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPos,3));
+const snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({map:flakeTex,size:.14,transparent:true,depthWrite:false,color:0xffffff,opacity:.9}));
+snow.frustumCulled=false;scene.add(snow);
+const snowBase=snowPos.slice();
+
+// ---------- footprints in the snow ----------
+const FP=320;
+const prints=new THREE.InstancedMesh(new THREE.CircleGeometry(1,12).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0xbac6e2,roughness:1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),FP);
+prints.count=0;prints.receiveShadow=true;scene.add(prints);
+let fpIdx=0,fpDist=0,fpSide=1;
+function addPrint(x,z,yaw){
+  const off=fpSide*.14;fpSide=-fpSide;
+  const px=x+Math.cos(yaw)*off,pz=z-Math.sin(yaw)*off;
+  const m=new THREE.Matrix4().compose(V(px,groundH(px,pz)+.012,pz),new THREE.Quaternion().setFromAxisAngle(V(0,1,0),yaw),V(.1,1,.22));
+  prints.setMatrixAt(fpIdx,m);fpIdx=(fpIdx+1)%FP;prints.count=Math.min(FP,prints.count+1);prints.instanceMatrix.needsUpdate=true
+}
+
+// ---------- player ----------
+const EYE=1.65,PR=.35;
+const player={p:V(0,0,24),v:V(0,0,0),yaw:0,pitch:.05,onGround:true};
+player.p.y=groundH(player.p.x,player.p.z);
+const keys={};
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'&&document.pointerLockElement)e.preventDefault()});
+addEventListener('keyup',e=>{keys[e.code]=false});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+const look=(dx,dy,k)=>{player.yaw-=dx*k;player.pitch=Math.max(-1.45,Math.min(1.45,player.pitch-dy*k))};
+
+// pointer lock, with drag-to-look when the frame refuses it
+let dragMode=false,dragging=false,started=false;
+const startEl=$('start');
+function begin(){
+  started=true;
+  if(isTouch){startEl.classList.add('hide');return}
+  try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(()=>{dragMode=true;startEl.classList.add('hide')})}catch{dragMode=true;startEl.classList.add('hide')}
+}
+$('go').addEventListener('click',begin);
+$('menu').addEventListener('click',()=>{if(document.pointerLockElement)document.exitPointerLock();startEl.classList.remove('hide');$('go').textContent='Keep walking'});
+document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===canvas)startEl.classList.add('hide');else if(!dragMode){startEl.classList.remove('hide');$('go').textContent='Keep walking'}});
+document.addEventListener('pointerlockerror',()=>{dragMode=true;startEl.classList.add('hide')});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas)look(e.movementX,e.movementY,.0022);else if(dragging)look(e.movementX,e.movementY,.004)});
+canvas.addEventListener('mousedown',()=>{if(!document.pointerLockElement)dragging=true});
+addEventListener('mouseup',()=>dragging=false);
+
+// touch: left thumb joystick, right side drags to look, jump button
+const joy={id:null,ox:0,oy:0,x:0,y:0},tl={id:null,x:0,y:0};
+const knob=$('knob'),joyEl=$('joy');
+joyEl.addEventListener('touchstart',e=>{const t=e.changedTouches[0];joy.id=t.identifier;const r=joyEl.getBoundingClientRect();joy.ox=r.left+r.width/2;joy.oy=r.top+r.height/2;e.preventDefault()},{passive:false});
+canvas.addEventListener('touchstart',e=>{for(const t of e.changedTouches)if(tl.id===null){tl.id=t.identifier;tl.x=t.clientX;tl.y=t.clientY}e.preventDefault()},{passive:false});
+addEventListener('touchmove',e=>{for(const t of e.changedTouches){
+  if(t.identifier===joy.id){let dx=t.clientX-joy.ox,dy=t.clientY-joy.oy;const d=Math.hypot(dx,dy),m=45;if(d>m){dx*=m/d;dy*=m/d}joy.x=dx/m;joy.y=dy/m;knob.style.transform=`translate(${dx}px,${dy}px)`}
+  else if(t.identifier===tl.id){look(t.clientX-tl.x,t.clientY-tl.y,.0055);tl.x=t.clientX;tl.y=t.clientY}}},{passive:false});
+addEventListener('touchend',e=>{for(const t of e.changedTouches){if(t.identifier===joy.id){joy.id=null;joy.x=joy.y=0;knob.style.transform=''}if(t.identifier===tl.id)tl.id=null}});
+addEventListener('touchcancel',()=>{joy.id=tl.id=null;joy.x=joy.y=0;knob.style.transform=''});
+let jumpReq=false;$('jump').addEventListener('touchstart',e=>{jumpReq=true;e.preventDefault()},{passive:false});
+
+function collide(p){
+  for(const c of circles){const dx=p.x-c.x,dz=p.z-c.z,min=c.r+PR;if(Math.abs(dx)<min&&Math.abs(dz)<min){const d=Math.hypot(dx,dz);if(d<min&&d>1e-6){p.x=c.x+dx/d*min;p.z=c.z+dz/d*min}}}
+  for(const b of boxes){if(p.y>b.top)continue;const qx=Math.max(b.x0,Math.min(p.x,b.x1)),qz=Math.max(b.z0,Math.min(p.z,b.z1));const dx=p.x-qx,dz=p.z-qz,d=Math.hypot(dx,dz);
+    if(d<PR){if(d>1e-6){p.x=qx+dx/d*PR;p.z=qz+dz/d*PR}else{const pen=[p.x-b.x0,b.x1-p.x,p.z-b.z0,b.z1-p.z],i=pen.indexOf(Math.min(...pen));if(i===0)p.x=b.x0-PR;else if(i===1)p.x=b.x1+PR;else if(i===2)p.z=b.z0-PR;else p.z=b.z1+PR}}}
+  const r=Math.hypot(p.x,p.z);if(r>135){p.x*=135/r;p.z*=135/r}
+}
+
+function update(dt){
+  const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y;
+  const s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x;
+  const run=keys.ShiftLeft||keys.ShiftRight||Math.hypot(joy.x,joy.y)>.95;
+  const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
+  let wx=-sy*f+cy*s,wz=-cy*f-sy*s;const wl=Math.hypot(wx,wz);if(wl>1){wx/=wl;wz/=wl}
+  const speed=run?8:4.3;
+  const onIce=Math.hypot(player.p.x-POND.x,player.p.z-POND.z)<POND.r&&player.p.y<=ICE+.05;
+  const grip=player.onGround?(onIce?1.2:12):2;
+  const k=1-Math.exp(-grip*dt);
+  player.v.x+=(wx*speed-player.v.x)*k;player.v.z+=(wz*speed-player.v.z)*k;
+  if((keys.Space||jumpReq)&&player.onGround){player.v.y=6.5;player.onGround=false}
+  jumpReq=false;
+  player.v.y-=20*dt;
+  const ox=player.p.x,oz=player.p.z;
+  player.p.x+=player.v.x*dt;player.p.z+=player.v.z*dt;player.p.y+=player.v.y*dt;
+  collide(player.p);
+  const g=groundH(player.p.x,player.p.z);
+  if(player.p.y<=g){player.p.y=g;player.v.y=0;player.onGround=true}else if(player.p.y>g+.05&&player.v.y!==0)player.onGround=false;
+  if(player.onGround&&player.p.y-g<.3)player.p.y=g;
+  const moved=Math.hypot(player.p.x-ox,player.p.z-oz);
+  if(player.onGround&&!onIce){fpDist+=moved;if(fpDist>.72){fpDist=0;addPrint(player.p.x,player.p.z,player.yaw)}}
+  const bob=player.onGround?Math.sin(performance.now()*.011)*Math.min(1,Math.hypot(player.v.x,player.v.z)/5)*.04:0;
+  camera.position.set(player.p.x,player.p.y+EYE+bob,player.p.z);
+  camera.rotation.set(player.pitch,player.yaw,0,'YXZ');
+}
+
+function updateSnow(t,dt){
+  const cx=camera.position.x,cy=camera.position.y,cz=camera.position.z,h=snowBox/2;
+  for(let i=0;i<SN;i++){
+    const j=i*3,sd=snowSeed[i];
+    let y=snowBase[j+1]-t*(.9+(sd%1)*.6);y=((y%snowH)+snowH)%snowH;
+    const x=snowBase[j]+Math.sin(t*.5+sd)*1.2+t*.4,z=snowBase[j+2]+Math.cos(t*.4+sd)*1.2;
+    snowPos[j]=((x-cx)%snowBox+snowBox*1.5)%snowBox-h+cx;
+    snowPos[j+1]=y+cy-12;
+    snowPos[j+2]=((z-cz)%snowBox+snowBox*1.5)%snowBox-h+cz;
+  }
+  snowGeo.attributes.position.needsUpdate=true;
+}
+
+// keep the walker in place across page reloads
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({x:player.p.x,y:player.p.y,z:player.p.z,yaw:player.yaw,pitch:player.pitch,fp:0}));
+const restore=d=>{if(d&&typeof d.x==='number'){player.p.set(d.x,d.y,d.z);player.yaw=d.yaw;player.pitch=d.pitch}};
+hot?.ready?hot.ready(restore):restore(hot?.data);
+
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+
+const clock=new THREE.Clock();
+function frame(){
+  const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+  update(started&&startEl.classList.contains('hide')?dt:0);
+  updateSnow(t,dt);
+  sky.position.copy(camera.position);
+  moonLight.position.copy(player.p).addScaledVector(moonDir,60);moonLight.target.position.copy(player.p);
+  if(fireLight)fireLight.intensity=22+Math.sin(t*13)*4+Math.sin(t*7.3)*3;
+  renderer.render(scene,camera);
+  requestAnimationFrame(frame);
+}
+update(0);
+$("load").textContent="Ready.";
+requestAnimationFrame(frame);
+window.__gb={player,camera,renderer,scene,view(x,z,yaw,pitch=0){player.p.set(x,groundH(x,z),z);player.yaw=yaw;player.pitch=pitch;update(0)}};
+}
+</script>
+</body>
+</html>
