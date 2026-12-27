@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Gingerbread house in the snow</title>
-<meta name="claude:search" content="A 3D first-person walk around a life-size gingerbread house in a snowy winter landscape at dusk. The house is decorated with white icing, gumdrops, sour candy logs, peppermints, a striped awning, a wreath and sugar figures of a bear, a fox and reindeer. The front door swings open onto a candlelit room with a fireplace, stockings, cocoa and cookies on a table, a little Christmas tree and a chandelier. Walk with the keyboard and mouse, or touch controls on a phone, through pine trees, falling snow and a frozen pond. A cozy holiday walking simulator.">
+<meta name="claude:search" content="A 3D first-person walk around a life-size gingerbread house in a snowy winter landscape at dusk. The house is decorated with white icing, gumdrops, sour candy logs, peppermints, a striped awning, a wreath and sugar figures of a bear, a fox and reindeer. The front door swings open onto a candlelit room with a fireplace, stockings, a pig and a dragon sipping cocoa at a table that holds a miniature copy of the house, a little Christmas tree and a chandelier. Walk with the keyboard and mouse, or touch controls on a phone, through pine trees, falling snow and a frozen pond. A cozy holiday walking simulator.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23182349'/%3E%3Cpath d='M14 30 32 13l18 17v21H14z' fill='%23c78d52'/%3E%3Cpath d='M9 33 32 11l23 22' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M27 51V39a5 5 0 0 1 10 0v12z' fill='%23a5662f'/%3E%3Ccircle cx='32' cy='9' r='4' fill='%2357c043'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;700&display=swap">
@@ -47,7 +47,7 @@ kbd{font:700 13px Nunito,sans-serif;background:rgba(255,255,255,.12);border:1px 
 <div id="start">
   <div id="card">
     <h1>The gingerbread house</h1>
-    <p>The gingerbread house we built, iced and decorated, now life-size in a snowy wood at dusk. Walk around it, look up at the candy on the roof, say hello to the fox, the bear and the reindeer, then step through the front door to warm up by the fire.</p>
+    <p>The gingerbread house we built, iced and decorated, now life-size in a snowy wood at dusk. Walk around it, look up at the candy on the roof, wave back at the fox, the bear and the reindeer, then step through the front door to find a pig and a dragon sipping cocoa by the fire.</p>
     <button id="go" type="button">Start walking</button>
     <div id="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</span><span>Mouse to look</span><span><kbd>Shift</kbd> run</span><span><kbd>Space</kbd> jump</span><span><kbd>Esc</kbd> pause</span></div>
     <div id="load">Loading the snow…</div>
@@ -204,6 +204,7 @@ const HMAX=.08;
 // photo's top-left (x along the slope, z from the back), size, axis and colour.
 const ROOF_CANDY={"roof_left":[{"t":"log","c":14172748,"core":"#3f9a3c","x":0.31,"z":0.3245,"len":0.2844,"d":0.1102,"ax":[-0.967,-0.255],"base":0.0},{"t":"gum","c":15895074,"x":0.5252,"z":0.7608,"d":0.0874,"tall":1.15,"base":0.0}],"roof_right":[{"t":"mint","c":0,"x":0.5967,"z":0.4443,"d":0.16,"base":0.0},{"t":"gum","c":4928850,"x":0.1191,"z":0.3477,"d":0.085,"tall":1.15,"base":0.0},{"t":"gum","c":8826172,"x":0.1743,"z":0.6181,"d":0.0812,"tall":1.15,"base":0.0},{"t":"gum","c":14170682,"x":0.9859,"z":0.1815,"d":0.1112,"tall":0.6,"base":0.0},{"t":"gum","c":15764002,"x":0.9957,"z":0.27,"d":0.1053,"tall":0.6,"base":0.0},{"t":"stand","c":15114314,"x":0.0869,"z":0.8574,"d":0.075,"len":0.15,"lean":0.38,"base":0.0},{"t":"gum","c":15764002,"x":0.0374,"z":1.1033,"d":0.084,"tall":1.15,"base":0.0}]};
 const RELIEF_Q=(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0)?.65:1; // lighter meshes on tablets
+const reliefArgs=new WeakMap();   // geometry -> its arguments, so the miniature can rebuild it coarser (not userData: clone() JSON-copies that)
 function reliefPhoto(w,h,segX,segY,m,hmap,uvr=null,keep=null,snap=null){
   const g=new THREE.PlaneGeometry(w,h,Math.round(segX*RELIEF_Q),Math.round(segY*RELIEF_Q));
   if(keep){ // cut the grid to an outline (a gable, a doorway): keep triangles whose centre is inside,
@@ -215,7 +216,7 @@ function reliefPhoto(w,h,segX,segY,m,hmap,uvr=null,keep=null,snap=null){
     if(snap)for(const i of new Set(out)){const x=p.getX(i),y=p.getY(i);if(!keep(x,y)){const [nx,ny]=snap(x,y);p.setXY(i,nx,ny)}}
     const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,(p.getX(i)+w/2)/w,(p.getY(i)+h/2)/h)}
   if(uvr){const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uvr[0]+(uvr[2]-uvr[0])*uv.getX(i),uvr[1]+(uvr[3]-uvr[1])*uv.getY(i))}
-  const o=new THREE.Mesh(g,m);o.receiveShadow=true;o.castShadow=false;
+  const o=new THREE.Mesh(g,m);o.receiveShadow=true;o.castShadow=false;reliefArgs.set(g,[w,h,segX,segY,m,hmap,uvr,keep,snap]);
   const img=new Image();
   img.onload=()=>{
     const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(img,0,0);
@@ -248,6 +249,20 @@ function nibbledTree(bite){
   const g=new THREE.ExtrudeGeometry(s,{depth:.025,bevelEnabled:true,bevelThickness:.004,bevelSize:.004,bevelSegments:1});
   return planarUV(g,-.16,0,.32,.44)
 }
+
+// ---------- little animations for the figures ----------
+const critters=[];   // per-frame updates, called from frame()
+const pivot=(parent,p)=>{const g=new THREE.Group();g.position.set(...p);parent.add(g);return g};
+// st.wave rises when the walker comes close and for a few seconds every so often; st.look turns the head toward the walker
+function critter(g,ph,fn){const st={wave:0,look:0,near:0};
+  critters.push((t,dt)=>{
+    const px=player.p.x/S-g.position.x,pz=player.p.z/S-g.position.z,d=Math.hypot(px,pz),k=1-Math.exp(-4*dt);
+    st.near+=((d<.8?1:0)-st.near)*k;
+    const c=(t+ph)%10,per=c<2.4?Math.sin(Math.PI*c/2.4):0;
+    st.wave=Math.max(per,st.near);
+    let a=Math.atan2(px,pz)-g.rotation.y;a=Math.atan2(Math.sin(a),Math.cos(a));
+    st.look+=((d<1.6?Math.max(-.85,Math.min(.85,a)):.35*Math.sin(t*.45+ph))-st.look)*k;
+    fn(t,dt,st)})}
 
 function buildHouse(){
   const H=new THREE.Group();
@@ -358,7 +373,8 @@ function buildHouse(){
    add(m,SPH,mat(0xf2d36b,.55),[0,-.035,.016],[0,0,0],[.036,.028,.018]);
    for(const x of[-.012,.012])add(m,SPH,mat(C.red,.4),[x,-.04,.033],[0,0,0],.0055);
    for(const x of[-.02,.02]){add(m,SPH,mat(0xffffff,.3),[x,.012,.02],[0,0,0],.008);add(m,SPH,mat(C.black,.3),[x,.012,.026],[0,0,0],.0045)}
-   for(const x of[-1,1]){add(m,SPH,mat(C.pink,.55),[x*.06,.05,-.005],[0,0,x*.6],[.04,.022,.01]);add(m,SPH,mat(0x9e6c3c,.6),[x*.035,.04,.0],[0,0,0],.012)}
+   const ears=[-1,1].map(x=>{add(m,SPH,mat(0x9e6c3c,.6),[x*.035,.04,.0],[0,0,0],.012);return add(m,SPH,mat(C.pink,.55),[x*.06,.05,-.005],[0,0,x*.6],[.04,.022,.01])});
+   critter(m,2,(t,dt,st)=>ears.forEach((e,i)=>e.rotation.z=(i?1:-1)*(.6+.12*Math.sin(t*2.3+i*.7)+st.wave*.3*Math.sin(t*8+i))));
    sprinkle(m,[{k:'leaf',p:V(-.02,.055,.02),c:C.green,s:1.4},{k:'dot',p:V(.0,.06,.02),c:C.red,s:1.8},{k:'dot',p:V(.012,.055,.02),c:C.red,s:1.8}],'z');
   }
 
@@ -375,48 +391,76 @@ function buildHouse(){
    add(t,nibbledTree([.1,.33,.095]),[treePhoto('tree_left.jpg'),treeEdge]);
    collider(-.63,-.05,.07)}
 
-  // --- sugar figures on the board ---
+  // --- sugar figures on the board: each is rigged (body, head, a waving limb) and animated in critters ---
   // bear, sitting just right of the door
   {const g=new THREE.Group();g.position.set(.3,B,.66);H.add(g);
    add(g,new THREE.BoxGeometry(.09,.012,.07),sugar(0xf0a640),[0,.006,0]);
    const br=mat(0x6e3b1f,.6);
-   add(g,SPH,br,[0,.06,0],[0,0,0],[.048,.054,.04]);
-   add(g,SPH,mat(0xf2d06b,.5),[0,.055,.033],[0,0,0],[.026,.032,.012]);
-   add(g,SPH,br,[0,.13,.005],[0,0,0],.04);
-   add(g,SPH,mat(0xd9ad78,.5),[0,.12,.037],[0,0,0],[.018,.014,.012]);
-   add(g,SPH,mat(C.black,.3),[0,.126,.048],[0,0,0],.006);
-   for(const x of[-.014,.014])add(g,SPH,mat(C.black,.3),[x,.142,.034],[0,0,0],.0045);
-   for(const x of[-.03,.03])add(g,SPH,br,[x,.165,0],[0,0,0],[.014,.014,.008]);
-   for(const x of[-.032,.032]){add(g,SPH,br,[x,.022,.03],[0,0,0],.017);add(g,SPH,br,[x*1.3,.075,.018],[0,0,0],[.013,.022,.013])}
-   sprinkle(g,[{k:'leaf',p:V(.03,.18,.008),c:C.green,s:1.3},{k:'dot',p:V(.022,.176,.012),c:C.red,s:2},{k:'dot',p:V(.034,.172,.014),c:C.red,s:2}],'z');
+   for(const x of[-.032,.032])add(g,SPH,br,[x,.022,.03],[0,0,0],.017);   // feet stay planted
+   const bd=pivot(g,[0,.012,0]);
+   add(bd,SPH,br,[0,.048,0],[0,0,0],[.048,.054,.04]);
+   add(bd,SPH,mat(0xf2d06b,.5),[0,.043,.033],[0,0,0],[.026,.032,.012]);
+   add(bd,SPH,br,[-.042,.063,.018],[0,0,0],[.013,.022,.013]);
+   const arm=pivot(bd,[.038,.084,.018]);add(arm,SPH,br,[0,-.02,0],[0,0,0],[.013,.022,.013]);
+   const hd=pivot(bd,[0,.093,0]);
+   add(hd,SPH,br,[0,.025,.005],[0,0,0],.04);
+   add(hd,SPH,mat(0xd9ad78,.5),[0,.015,.037],[0,0,0],[.018,.014,.012]);
+   add(hd,SPH,mat(C.black,.3),[0,.021,.048],[0,0,0],.006);
+   for(const x of[-.014,.014])add(hd,SPH,mat(C.black,.3),[x,.037,.034],[0,0,0],.0045);
+   for(const x of[-.03,.03])add(hd,SPH,br,[x,.06,0],[0,0,0],[.014,.014,.008]);
+   sprinkle(hd,[{k:'leaf',p:V(.03,.075,.008),c:C.green,s:1.3},{k:'dot',p:V(.022,.071,.012),c:C.red,s:2},{k:'dot',p:V(.034,.067,.014),c:C.red,s:2}],'z');
+   critter(g,0,(t,dt,st)=>{const w=st.wave;
+     arm.rotation.z=w*(2.35+.5*Math.sin(t*10));
+     bd.rotation.y=.22*Math.sin(t*.33);bd.rotation.z=.05*Math.sin(t*1.4)-w*.08;
+     bd.position.y=.012+w*.007*Math.abs(Math.sin(t*6));
+     hd.rotation.y=st.look-bd.rotation.y;hd.rotation.z=.08*Math.sin(t*.9+1)+w*.14*Math.sin(t*5)});
    collider(.3,.66,.06)}
-  // reindeer with a red scarf at the front-left corner
+  // reindeer with a red scarf at the front-left corner, standing on a sour log; lifts a hoof to wave
   {const g=new THREE.Group();g.position.set(-.62,B,.72);g.rotation.y=.6;H.add(g);
    const fur=mat(0xb57a45,.6);
    sourLog(g,C.red,[0,.02,0],[0,0,Math.PI/2],.1,.04);
-   add(g,new THREE.CapsuleGeometry(.025,.06,6,12),fur,[0,.1,-.005],[Math.PI/2,0,0]);
-   for(const [x,z] of [[-.016,.03],[.016,.03],[-.016,-.035],[.016,-.035]])add(g,CYL,fur,[x,.065,z],[0,0,0],[.006,.06,.006]);
-   add(g,SPH,fur,[0,.17,.045],[0,0,0],.025);
-   add(g,SPH,mat(0xd9ad78,.5),[0,.163,.068],[0,0,0],[.014,.012,.014]);
-   add(g,SPH,mat(C.red,.35),[0,.166,.082],[0,0,0],.008);
-   for(const x of[-.011,.011])add(g,SPH,mat(C.black,.3),[x,.18,.064],[0,0,0],.0035);
-   for(const x of[-1,1])add(g,SPH,mat(C.pink,.55),[x*.03,.205,.04],[0,0,x*.7],[.028,.014,.008]);
-   add(g,new THREE.TorusGeometry(.019,.007,6,14),mat(C.red,.5),[0,.138,.035],[1.1,0,0]);
-   add(g,SPH,mat(C.red,.5),[.012,.12,.05],[0,0,0],[.007,.02,.005]);
-   add(g,SPH,mat(0xffffff,.5),[0,.115,-.045],[0,0,0],.008);
+   const bd=pivot(g,[0,.035,0]);
+   add(bd,new THREE.CapsuleGeometry(.025,.06,6,12),fur,[0,.065,-.005],[Math.PI/2,0,0]);
+   for(const [x,z] of [[-.016,.03],[-.016,-.035],[.016,-.035]])add(bd,CYL,fur,[x,.03,z],[0,0,0],[.006,.06,.006]);
+   const leg=pivot(bd,[.016,.06,.03]);add(leg,CYL,fur,[0,-.03,0],[0,0,0],[.006,.06,.006]);
+   add(bd,new THREE.TorusGeometry(.019,.007,6,14),mat(C.red,.5),[0,.103,.035],[1.1,0,0]);
+   add(bd,SPH,mat(C.red,.5),[.012,.085,.05],[0,0,0],[.007,.02,.005]);
+   const tail=pivot(bd,[0,.08,-.04]);add(tail,SPH,mat(0xffffff,.5),[0,0,-.005],[0,0,0],.008);
+   const hd=pivot(bd,[0,.108,.035]);
+   add(hd,SPH,fur,[0,.027,.01],[0,0,0],.025);
+   add(hd,SPH,mat(0xd9ad78,.5),[0,.02,.033],[0,0,0],[.014,.012,.014]);
+   add(hd,SPH,mat(C.red,.35),[0,.023,.047],[0,0,0],.008);
+   for(const x of[-.011,.011])add(hd,SPH,mat(C.black,.3),[x,.037,.029],[0,0,0],.0035);
+   const ears=[-1,1].map(x=>add(hd,SPH,mat(C.pink,.55),[x*.03,.062,.005],[0,0,x*.7],[.028,.014,.008]));
+   critter(g,4,(t,dt,st)=>{const w=st.wave;
+     leg.rotation.set(-w*1.45,0,w*.4*Math.sin(t*9));
+     bd.rotation.y=.28*Math.sin(t*.27+2);bd.rotation.z=.035*Math.sin(t*1.1)+w*.05;
+     tail.rotation.y=.6*Math.sin(t*(4+w*6));
+     hd.rotation.set(.12*Math.sin(t*1.7)*(1-w)+w*.1*Math.sin(t*5),st.look-bd.rotation.y,0);
+     ears.forEach((e,i)=>e.rotation.z=(i?1:-1)*(.7+.25*Math.sin(t*3+i)))});
    collider(-.62,.72,.06)}
-  // fox, sitting on the left side
+  // fox, sitting on the left side; wags its tail, waves a paw and now and then spins after its tail
   {const g=new THREE.Group();g.position.set(-.73,B,.24);g.rotation.y=-Math.PI/2+.4;H.add(g);
    const o=mat(0xf07a1c,.55),w=mat(0xfff8ee,.5);
-   add(g,SPH,o,[0,.05,0],[0,0,0],[.042,.05,.036]);
-   add(g,SPH,w,[0,.05,.026],[0,0,0],[.022,.034,.014]);
-   add(g,SPH,o,[0,.115,.006],[0,0,0],[.038,.034,.034]);
-   for(const x of[-.016,.016])add(g,SPH,w,[x,.105,.03],[0,0,0],[.016,.012,.012]);
-   add(g,SPH,mat(C.black,.3),[0,.108,.044],[0,0,0],.005);
-   for(const x of[-.014,.014])add(g,SPH,mat(C.black,.3),[x,.122,.034],[0,0,0],.0045);
-   for(const x of[-1,1]){add(g,CONE,o,[x*.022,.155,0],[0,0,x*-.35],[.013,.035,.01]);add(g,CONE,mat(0x3a2418,.6),[x*.026,.168,0],[0,0,x*-.35],[.006,.012,.005])}
-   const tl=tube(g,[V(.03,.02,-.02),V(.06,.03,.0),V(.055,.02,.04),V(.03,.012,.055)],.014,o,false);
-   add(g,SPH,w,tl.getPoint(1).toArray(),[0,0,0],.015);
+   const bd=pivot(g,[0,0,0]);
+   add(bd,SPH,o,[0,.05,0],[0,0,0],[.042,.05,.036]);
+   add(bd,SPH,w,[0,.05,.026],[0,0,0],[.022,.034,.014]);
+   add(bd,new THREE.CapsuleGeometry(.007,.03,4,8),o,[-.016,.025,.03]);add(bd,SPH,w,[-.016,.006,.033],[0,0,0],.008);
+   const paw=pivot(bd,[.018,.06,.028]);add(paw,new THREE.CapsuleGeometry(.007,.03,4,8),o,[0,-.022,0]);add(paw,SPH,w,[0,-.042,.002],[0,0,0],.008);
+   const hd=pivot(bd,[0,.09,.006]);
+   add(hd,SPH,o,[0,.025,0],[0,0,0],[.038,.034,.034]);
+   for(const x of[-.016,.016])add(hd,SPH,w,[x,.015,.024],[0,0,0],[.016,.012,.012]);
+   add(hd,SPH,mat(C.black,.3),[0,.018,.038],[0,0,0],.005);
+   for(const x of[-.014,.014])add(hd,SPH,mat(C.black,.3),[x,.032,.028],[0,0,0],.0045);
+   for(const x of[-1,1]){add(hd,CONE,o,[x*.022,.065,-.006],[0,0,x*-.35],[.013,.035,.01]);add(hd,CONE,mat(0x3a2418,.6),[x*.026,.078,-.006],[0,0,x*-.35],[.006,.012,.005])}
+   const tp=pivot(bd,[.03,.02,-.02]);
+   const tl=tube(tp,[V(0,0,0),V(.03,.01,.02),V(.025,0,.06),V(0,-.008,.075)],.014,o,false);
+   add(tp,SPH,w,tl.getPoint(1).toArray(),[0,0,0],.015);
+   critter(g,7,(t,dt,st)=>{const w=st.wave,c=(t+3)%16,spin=c<1.3?(1-Math.cos(Math.PI*c/1.3))/2:0;
+     bd.rotation.y=spin*Math.PI*2+.15*Math.sin(t*.5);bd.position.y=.02*Math.sin(Math.PI*Math.min(1,c/1.3))*(c<1.3?1:0);
+     paw.rotation.z=w*(2.2+.45*Math.sin(t*11));
+     tp.rotation.y=.45*Math.sin(t*(5+w*5));
+     hd.rotation.y=(st.look-.15*Math.sin(t*.5))*(1-Math.sin(Math.PI*spin));hd.rotation.z=.12*Math.sin(t*.8+2)+w*.1*Math.sin(t*6)});
    collider(-.73,.24,.06)}
   // peppermint standing on edge by the fox
   peppermint(H,[-.72,B+.037,.08],[Math.PI/2,0,Math.PI/2],.075);collider(-.72,.08,.04);
@@ -441,7 +485,15 @@ function buildHouse(){
    for(let i=0;i<14;i++){const x=R(-.86,.7),z=R(-.74,.84);if(Math.abs(x)<.52&&Math.abs(z)<D/2+.02)continue;add(H,SPH,icing,[x,B+.004,z],[0,R(0,3),0],[R(.015,.04),R(.006,.014),R(.012,.025)])}
    sprinkle(H,spr,'y')}
 
-  buildInterior(H,B,icing);
+  const outside=[...H.children];
+  const tb=buildInterior(H,B,icing);
+  // the miniature: a copy of everything outside (board, walls, roof, candy, figures), shrunk onto the table.
+  // Geometry and materials are shared with the big house; the copy casts no shadows and carries no lights.
+  {const k=.056,m=new THREE.Group();outside.forEach(o=>m.add(o.clone(true)));
+   const lights=[];m.traverse(o=>{if(o.isLight)lights.push(o);else if(o.isMesh)o.castShadow=false});lights.forEach(l=>l.removeFromParent());
+   // the photo faces get coarser relief grids: at this size the full ones would only double the triangle count
+   m.traverse(o=>{const a=o.isMesh&&reliefArgs.get(o.geometry);if(a){const [w,h,sx,sy,...rest]=a;o.geometry=reliefPhoto(w,h,Math.max(8,sx/5),Math.max(8,sy/5),...rest).geometry}});
+   m.scale.setScalar(k);m.position.set(-(BOARD.x0+BOARD.x1)/2*k,.1795,-(BOARD.z0+BOARD.z1)/2*k);tb.add(m);miniHouse=m}
   H.scale.setScalar(S);
   const wt=RY*S,ix=(W/2-TH)*S,iz=(D/2-TH)*S,ox=W/2*S+.05,oz=D/2*S+.07,dl=(DOORX-DOORW/2)*S+.03,dr=(DOORX+DOORW/2)*S-.03;
   boxes.push({x0:-ox,x1:ox,z0:-oz,z1:-iz,top:wt},{x0:ix,x1:ox,z0:-oz,z1:oz,top:wt},{x0:-ox,x1:-ix,z0:-oz,z1:oz,top:wt},
@@ -451,7 +503,7 @@ function buildHouse(){
   Object.assign(openDoorBox,{x0:doorSlab.x0*S-.25,x1:doorSlab.x0*S+.04,z0:oz,z1:(D/2+.01+doorSlab.x1-doorSlab.x0)*S+.05});boxes.push(openDoorBox);
   return H
 }
-let fireLight=null,doorPivot=null,doorOpen=0,insideF=0;const doorSlab={};
+let fireLight=null,doorPivot=null,doorOpen=0,insideF=0,miniHouse=null;const doorSlab={};
 const doorBox={x0:0,x1:0,z0:0,z1:0,top:99,active:true},openDoorBox={x0:0,x1:0,z0:0,z1:0,top:99,active:false};
 
 // ---------- candlelit room inside the house ----------
@@ -465,6 +517,75 @@ function candle(parent,x,y,z,h=.04,r=.008,col=0xfff4e2){
   flame(parent,V(x,y+h+r*1.3,z),[r*.55,r*1.5,r*.55]);
 }
 function lightAt(parent,p,color,i,d){const l=new THREE.PointLight(color,i,d,2);l.position.copy(p);parent.add(l);inLights.push({l,base:i})}
+// ---------- the pig and the dragon at the table, sipping cocoa ----------
+// built in a chair's frame: seated on the cushion (top at y .116), facing the table along +z
+const _v=new THREE.Vector3();
+function cocoaDrinker(c,kind,ph){
+  const pig=kind==='pig';
+  const skin=mat(pig?0xf4a6b0:0x5fb85a,.55),dark=mat(pig?0xe57f90:0x3d8a44,.55),blk=mat(C.black,.3),wht=mat(0xffffff,.3);
+  const belly=mat(pig?0xf9c4cb:0xf0dc8a,.55),claw=mat(pig?0xb07a78:0xf4ecd8,.45);
+  const bd=pivot(c,[0,.116,-.005]);
+  add(bd,SPH,skin,[0,.042,0],[0,0,0],[.035,.044,.032]);
+  add(bd,SPH,belly,[0,.036,.021],[0,0,0],[.024,.032,.014]);
+  for(const x of[-.016,.016]){   // legs over the front of the seat
+    add(c,SPH,skin,[x,.124,.03],[0,0,0],[.013,.011,.022]);
+    add(c,new THREE.CapsuleGeometry(.009,.018,4,8),skin,[x,.104,.05]);
+    add(c,SPH,claw,[x,.088,.055],[0,0,0],[.01,.007,.012])}
+  const hd=pivot(bd,[0,.08,.002]);
+  let ears=[],wings=[],tail=null;const puffs=[];
+  if(pig){
+    add(hd,SPH,skin,[0,.034,.006],[0,0,0],[.034,.031,.031]);
+    add(hd,CYL,dark,[0,.027,.038],[Math.PI/2,0,0],[.015,.012,.013]);
+    for(const x of[-.005,.005])add(hd,SPH,mat(0x8a3a4c,.5),[x,.027,.0445],[0,0,0],.0035);
+    for(const x of[-.022,.022])add(hd,SPH,mat(0xf07a8c,.6),[x,.022,.027],[0,0,0],[.007,.005,.003]);
+    ears=[-1,1].map(x=>add(hd,CONE,skin,[x*.021,.062,.0],[.35,0,-x*.45],[.011,.022,.007]));
+    add(bd,new THREE.TorusGeometry(.024,.007,6,18),mat(0x2e8a4a,.8),[0,.075,.004],[Math.PI/2,0,0]);   // a green scarf
+  }else{
+    add(hd,SPH,skin,[0,.034,.004],[0,0,0],[.031,.029,.03]);
+    add(hd,SPH,skin,[0,.025,.032],[0,0,0],[.02,.015,.023]);
+    for(const x of[-.007,.007])add(hd,SPH,dark,[x,.031,.053],[0,0,0],.003);
+    for(const x of[-.014,.014])add(hd,CONE,claw,[x,.066,-.008],[-.35,0,-Math.sign(x)*.25],[.006,.02,.006]);
+    for(let i=0;i<3;i++)add(hd,CONE,mat(0xf0a030,.5),[0,.062-.012*i,-.018-.01*i],[-.5-.35*i,0,0],[.006,.014,.004]);
+    for(const x of[-.016,.016]){const w=pivot(bd,[x*1.5,.06,-.026]);w.rotation.z=Math.sign(x)*.5;
+      add(w,SPH,dark,[Math.sign(x)*.022,.012,0],[0,0,Math.sign(x)*.6],[.03,.018,.004]);wings.push(w)}
+    tail=pivot(bd,[.022,-.03,-.02]);
+    const tt=tube(tail,[V(0,0,0),V(.028,-.004,.012),V(.045,-.03,.03),V(.04,-.055,.04)],.008,skin,false);
+    add(tail,CONE,mat(0xf0a030,.5),tt.getPoint(1).toArray(),[2.6,0,0],[.008,.014,.004]);
+    for(const x of[-1,1]){const m=new THREE.MeshStandardMaterial({color:0xe8e8ee,transparent:true,opacity:0,roughness:1,depthWrite:false});
+      const o=add(hd,SPHlo,m,[x*.007,.031,.056],[0,0,0],.004);o.castShadow=false;o.visible=false;puffs.push(o)}
+  }
+  for(const x of[-.014,.014]){add(hd,SPH,pig?blk:wht,[x,.045,pig?.031:.024],[0,0,0],pig?.0042:.0085);if(!pig)add(hd,SPH,blk,[x*1.05,.046,.031],[0,0,0],.0045)}
+  // both arms and the mug move together, pivoting at the shoulders
+  const hold=pivot(bd,[0,.064,.015]);
+  for(const x of[-1,1]){add(hold,SPH,skin,[x*.025,.002,.036],[0,-x*.25,0],[.0095,.0095,.03]);add(hold,SPH,skin,[x*.019,.008,.066],[0,0,0],pig?.0078:.0085)}
+  const mug=pivot(hold,[0,.017,.073]),mc=pig?C.red:0x2e6fd0;
+  add(mug,CYL,mat(mc,.4),[0,0,0],[0,0,0],[.016,.032,.016]);
+  add(mug,CYL,mat(0x5a2f18,.35),[0,.0155,0],[0,0,0],[.0145,.002,.0145]);
+  add(mug,new THREE.TorusGeometry(.01,.003,6,12),mat(mc,.4),[0,.001,.018],[0,Math.PI/2,0]);
+  for(let k=0;k<3;k++)add(mug,new THREE.BoxGeometry(.006,.006,.006),mat(0xffffff,.8),[R(-.007,.007),.018,R(-.007,.007)],[R(0,1),R(0,1),0]);
+  // wisps of steam over the mug, drawn in the chair's frame so they rise straight up
+  const steam=[0,1,2].map(()=>{const m=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:0,roughness:1,depthWrite:false});const o=add(c,SPHlo,m,[0,0,0],[0,0,0],.005);o.castShadow=o.receiveShadow=false;return o});
+  let look=0;
+  critters.push((t,dt)=>{
+    const cyc=(t+ph)%7.5,e=x=>x*x*(3-2*x);
+    const s=cyc<.7?e(cyc/.7):cyc<2.3?1:cyc<3?1-e((cyc-2.3)/.7):0;   // sip: lift, drink, set down
+    hold.rotation.x=-.3*s;hold.position.set(0,.064+.004*s,.015-.012*s);mug.rotation.x=-.6*s;
+    // between sips, look at the walker if they are in the room, otherwise across the table
+    c.getWorldPosition(_v);const dx=player.p.x-_v.x,dz=player.p.z-_v.z;
+    let a=Math.atan2(dx,dz)-c.rotation.y;a=Math.atan2(Math.sin(a),Math.cos(a));
+    const want=(insideF>.5&&Math.hypot(dx,dz)<6?Math.max(-.9,Math.min(.9,a)):.25*Math.sin(t*.4+ph))*(1-s);
+    look+=(want-look)*(1-Math.exp(-3*dt));
+    hd.rotation.set(-.2*s+.05*Math.sin(t*1.3+ph)*(1-s),look,.06*Math.sin(t*.7+ph));
+    bd.rotation.z=.025*Math.sin(t*.9+ph);
+    ears.forEach((o,i)=>o.rotation.z=(i?-.45:.45)+.15*Math.sin(t*2.6+i*1.3));
+    wings.forEach((w,i)=>w.rotation.y=(i?-1:1)*.35*Math.sin(t*3+ph));
+    if(tail)tail.rotation.y=.35*Math.sin(t*1.6);
+    if(puffs.length){const p=(cyc-3)/1.8,on=p>0&&p<1;   // the dragon puffs a little smoke after each sip
+      puffs.forEach(o=>{o.visible=on;if(on){o.position.y=.031+p*.03;o.position.z=.056+p*.045;o.scale.setScalar(.004+p*.013);o.material.opacity=.55*(1-p)}})}
+    mug.getWorldPosition(_v);c.worldToLocal(_v);
+    steam.forEach((o,i)=>{const q=(t*.45+i/3+ph)%1;o.position.set(_v.x+.004*Math.sin(t*2+i*2),_v.y+.02+q*.05,_v.z+.003*Math.cos(t*1.7+i));o.scale.setScalar(.003+q*.005);o.material.opacity=.26*Math.sin(Math.PI*q)*(1-s)})
+  });
+}
 function buildInterior(H,B,icing){
   const gbPlain=gbMat(.3,.3,null,'#b97b43');
   // plank floor and a red rug with an icing border
@@ -492,28 +613,25 @@ function buildInterior(H,B,icing){
    sprinkle(fp,pts.map(p=>({k:'dot',p:p.clone().add(V(0,0,.008)),c:C.red,s:1.6})),'z')}
   candle(fp,-.165,.321,.05,.05,.009);candle(fp,.165,.321,.05,.04,.009);
 
-  // round table with cocoa, a plate of cookies and a candle; two chairs
+  // round table: the pig and the dragon sit on its two chairs sipping cocoa; in the middle stands a
+  // miniature copy of the house itself (added by buildHouse once the outside is built); cookies and a candle behind it
   const tb=new THREE.Group();tb.position.set(-.15,B,-.17);H.add(tb);
-  add(tb,CYL,gbPlain,[0,.17,0],[0,0,0],[.13,.016,.13]);
-  add(tb,CYL,mat(ICING,.7),[0,.1785,0],[0,0,0],[.095,.002,.095]);
+  add(tb,CYL,gbPlain,[0,.17,0],[0,0,0],[.15,.016,.15]);
+  add(tb,CYL,mat(ICING,.7),[0,.1785,0],[0,0,0],[.11,.002,.11]);
   add(tb,CYL,gbPlain,[0,.085,0],[0,0,0],[.018,.17,.018]);
   add(tb,CYL,gbPlain,[0,.006,0],[0,0,0],[.07,.012,.07]);
-  add(tb,CYL,mat(0xffffff,.3),[.05,.181,.03],[0,0,0],[.045,.004,.045]);
-  for(let i=0;i<6;i++){const a=i/6*6.283+.3,x=.05+Math.cos(a)*.024*(i?1:0),z=.03+Math.sin(a)*.024*(i?1:0);add(tb,CYL,gbPlain,[x,.185+(i?0:.005),z],[R(-.1,.1),0,R(-.1,.1)],[.014,.004,.014]);add(tb,SPHlo,mat(C.red,.5),[x,.188+(i?0:.005),z],[0,0,0],[.004,.002,.004])}
-  for(const [x,z,c] of [[-.06,.05,C.red],[-.03,-.07,0x2e7a3a]]){
-    add(tb,CYL,mat(c,.4),[x,.197,z],[0,0,0],[.017,.034,.017]);
-    add(tb,CYL,mat(0x5a2f18,.35),[x,.2135,z],[0,0,0],[.0155,.002,.0155]);
-    add(tb,new THREE.TorusGeometry(.01,.003,6,12),mat(c,.4),[x+.019,.198,z]);
-    for(let k=0;k<3;k++)add(tb,new THREE.BoxGeometry(.006,.006,.006),mat(0xffffff,.8),[x+R(-.007,.007),.216,z+R(-.007,.007)],[R(0,1),R(0,1),0])}
-  candle(tb,.04,.179,-.06,.05,.009);
-  for(const sd of[-1,1]){const c=new THREE.Group();c.position.set(sd*.19,0,0);c.rotation.y=-sd*Math.PI/2;tb.add(c);
+  {const px=-.035,pz=-.1;add(tb,CYL,mat(0xffffff,.3),[px,.181,pz],[0,0,0],[.032,.004,.032]);
+   for(let i=0;i<6;i++){const a=i/6*6.283+.3,x=px+Math.cos(a)*.017*(i?1:0),z=pz+Math.sin(a)*.017*(i?1:0);add(tb,CYL,gbPlain,[x,.185+(i?0:.005),z],[R(-.1,.1),0,R(-.1,.1)],[.011,.004,.011]);add(tb,SPHlo,mat(C.red,.5),[x,.188+(i?0:.005),z],[0,0,0],[.003,.002,.003])}}
+  candle(tb,.055,.179,-.095,.05,.009);
+  for(const sd of[-1,1]){const c=new THREE.Group();c.position.set(sd*.205,0,0);c.rotation.y=-sd*Math.PI/2;tb.add(c);
     add(c,new THREE.BoxGeometry(.09,.012,.09),gbPlain,[0,.1,0]);
     add(c,new THREE.BoxGeometry(.08,.01,.08),mat(C.red,.9),[0,.111,0]);
     add(c,new THREE.BoxGeometry(.09,.14,.012),gbPlain,[0,.17,-.045]);
-    for(const [lx,lz] of [[-.038,-.038],[.038,-.038],[-.038,.038],[.038,.038]])add(c,CYL,gbPlain,[lx,.05,lz],[0,0,0],[.006,.1,.006])}
+    for(const [lx,lz] of [[-.038,-.038],[.038,-.038],[-.038,.038],[.038,.038]])add(c,CYL,gbPlain,[lx,.05,lz],[0,0,0],[.006,.1,.006]);
+    cocoaDrinker(c,sd<0?'pig':'dragon',sd<0?0:3.6)}
 
   // armchair by the fire with a knitted blanket
-  const ac=new THREE.Group();ac.position.set(.12,B,-.06);ac.rotation.y=.62;H.add(ac);
+  const ac=new THREE.Group();ac.position.set(.17,B,-.02);ac.rotation.y=.62;H.add(ac);
   const velvet=mat(0x1f5a3a,.95);
   add(ac,new THREE.BoxGeometry(.15,.07,.13),velvet,[0,.05,0]);
   add(ac,new THREE.BoxGeometry(.15,.16,.04),velvet,[0,.13,-.06]);
@@ -553,8 +671,9 @@ function buildInterior(H,B,icing){
   lightAt(H,V(-.36,B+.42,.01),0xffb060,14,7);
 
   // furniture colliders
-  collider(-.15,-.17,.14);collider(-.34,-.17,.055);collider(.04,-.17,.055);collider(.12,-.06,.09);collider(-.32,-.37,.12);
+  collider(-.15,-.17,.16);collider(-.355,-.17,.055);collider(.055,-.17,.055);collider(.17,-.02,.09);collider(-.32,-.37,.12);
   boxes.push({x0:(W/2-TH-.155)*S,x1:(W/2-TH)*S,z0:.01*S,z1:.39*S,top:99});
+  return tb;
 }
 
 // ---------- sky, moon, stars ----------
@@ -742,6 +861,7 @@ function update(dt){
   const want=(Math.hypot(player.p.x-DOORX*S,player.p.z-D/2*S)<3.4||inside)?1:0;
   doorOpen+=(want-doorOpen)*(1-Math.exp(-2.5*dt));
   if(doorPivot)doorPivot.rotation.y=-doorOpen*1.55;
+  if(miniHouse)miniHouse.visible=doorOpen>.03;   // only seen through the open door or from inside
   doorBox.active=doorOpen<.6;openDoorBox.active=doorOpen>=.6;
   insideF+=((inside?1:0)-insideF)*(1-Math.exp(-3*dt));
   collide(player.p);
@@ -786,6 +906,7 @@ function frame(){
   sky.position.copy(camera.position);
   moonLight.position.copy(player.p).addScaledVector(moonDir,60);moonLight.target.position.copy(player.p);
   if(fireLight)fireLight.intensity=22+Math.sin(t*13)*4+Math.sin(t*7.3)*3;
+  critters.forEach(f=>f(t,dt));
   flames.forEach((f,i)=>{f.scale.y=f.userData.sy*(1+.16*Math.sin(t*14+i*1.7)+.07*Math.sin(t*23+i*.9))});
   inLights.forEach(({l,base},i)=>{l.intensity=base*(.9+.07*Math.sin(t*11+i*2.1)+.05*Math.sin(t*17.3+i))});
   hemi.intensity=1.25*(1-.72*insideF);

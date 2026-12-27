@@ -15,7 +15,8 @@ python3 -m http.server 5281 --bind 127.0.0.1
 Walk with W, A, S and D (or the arrow keys), look with the mouse, run with Shift and jump with
 Space. On an iPad or phone, the left thumb walks (push it far to run), dragging anywhere else
 looks around and the Jump button jumps. The front door swings open as you approach, onto a
-candlelit room with a fireplace, a table set for cocoa and a Christmas tree.
+candlelit room with a fireplace and a Christmas tree, where a pig and a dragon sip cocoa at a
+table that holds a miniature copy of the house.
 
 ## Deploy
 
@@ -48,6 +49,12 @@ firebase deploy --only hosting --project gingerbread-house-526b35
   are solid 3D pieces placed where the roof photos show them, listed in `textures/roof_candy.json`
   by `tools/roofcandy.py`. Sprinkles are flat, chunky pieces that sit on top of the icing.
 - Both tree cookies wear their own photos, stretched row by row to the cookie outline.
+- The sugar figures are rigged and animated by small per-frame functions (`critters`): they sway,
+  turn their heads toward the walker, and wave when the walker comes close and every so often
+  anyway. The fox now and then spins after its tail.
+- The miniature on the table is a clone of everything outside the house, scaled down. It shares
+  geometry and materials with the big house, but its photo faces get coarser relief grids, it casts
+  no shadows and it is drawn only while the front door is open.
 - `icons/` and `manifest.webmanifest` let the page be added to an iPad home screen.
 - The original photos are not in this repository, because they show the inside of a home.
 
