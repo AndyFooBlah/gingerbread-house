@@ -36,5 +36,13 @@ firebase deploy --only hosting --project gingerbread-house-526b35
   perspective-corrected from the family's photos and cropped to the house alone. They are stretched
   over the simplified walls and roof. The proportions (eave height 0.52, ridge 1.18, depth 1.1 and
   a pitch of about 53 degrees) were measured from the same photos.
+- The two side walls come from straight-on photos too. Bricks hidden behind the leaning tree, the
+  fox and fallen crumbs were filled with matching patches copied from elsewhere on the walls, and
+  the bitten corner of the right roof was patched the same way, since the model shows the house
+  before anyone ate it.
+- Every photo surface has relief: `textures/*_h.png` are height maps built from the photos by
+  `tools/heightmaps.py`. White icing becomes a rounded bead and each candy a dome, and the page
+  lifts a finely divided copy of each photo surface by that height, so garlands, gumdrops, the
+  peppermint and the sour log stand up from the roof where they are in the pictures.
 - `icons/` and `manifest.webmanifest` let the page be added to an iPad home screen.
 - The original photos are not in this repository, because they show the inside of a home.

@@ -1,0 +1,48 @@
+"""Build the relief height maps (textures/*_h.png) from the photo textures.
+White icing becomes a rounded bead, each candy a dome. Run: python3 tools/heightmaps.py (needs opencv-python, numpy)."""
+import cv2,numpy as np,sys
+HMAX=.064          # model units represented by 255 in the height map
+PXU=1024           # texture pixels per model unit (roofs); sides use 1000
+def heightmap(path,pxu,out,scale=.5,show=None,extra=()):
+    im=cv2.imread(path);h,w=im.shape[:2]
+    hsv=cv2.cvtColor(cv2.GaussianBlur(im,(5,5),0),cv2.COLOR_BGR2HSV).astype(int)
+    H,S,V=hsv[...,0],hsv[...,1],hsv[...,2]
+    icing=((V>178)&(S<62)).astype(np.uint8)
+    red=((H<8)|(H>168))&(S>120)&(V>70)
+    green=(H>38)&(H<95)&(S>80)&(V>45)
+    orange=(H>=8)&(H<26)&(S>175)&(V>150)
+    other=(S>150)&(V>200)&~((H>=8)&(H<30))   # yellows, pinks, blues
+    blue=(H>85)&(H<120)&(S>60)&(V>120)
+    candy=(red|green|orange|other|blue).astype(np.uint8)
+    k=np.ones((3,3),np.uint8)
+    icing=cv2.morphologyEx(icing,cv2.MORPH_OPEN,k);candy=cv2.morphologyEx(candy,cv2.MORPH_OPEN,k)
+    # icing: rounded bead, capped thickness
+    d=cv2.distanceTransform(icing,cv2.DIST_L2,5)/pxu
+    cap=.014
+    hi=np.where(icing>0,cap*np.sqrt(np.clip(d/(cap*1.1),0,1)),0)
+    # candies: each blob gets a cap-shaped dome; big blobs (gumdrops, logs, peppermints) stand tall
+    hc=np.zeros((h,w),np.float32)
+    n,lab,st,_=cv2.connectedComponentsWithStats(candy,8)
+    dc=cv2.distanceTransform(candy,cv2.DIST_L2,5)/pxu
+    for i in range(1,n):
+        a=st[i,cv2.CC_STAT_AREA]
+        if a<25:continue
+        m=lab==i;dm=dc[m].max()
+        if a>2500: hmax=min(.05,1.15*dm)      # gumdrops and big candies
+        else: hmax=min(.009,.8*dm+.002)      # sprinkles and dots
+        t=np.clip(dc[m]/dm,0,1)
+        hc[m]=hmax*np.sqrt(1-(1-t)**2)
+    ht=hi+hc
+    for (cx,cy,r,hm) in extra:   # candies the colour masks split up, such as the striped peppermint
+        yy,xx=np.mgrid[0:h,0:w];t=np.clip(1-np.hypot(xx-cx,yy-cy)/r,0,1)
+        ht=np.maximum(ht,hm*np.sqrt(1-(1-t)**2))
+    ht=cv2.GaussianBlur(ht.astype(np.float32),(0,0),1.6)
+    small=cv2.resize(ht,(int(w*scale),int(h*scale)),interpolation=cv2.INTER_AREA)
+    cv2.imwrite(out,np.clip(small/HMAX*255,0,255).astype(np.uint8))
+    if show:
+        v=im.copy();v[icing>0]=(255,0,255);v[candy>0]=(0,255,255);cv2.imwrite(show,cv2.resize(v,None,fx=.45,fy=.45))
+    print(out,small.shape,'max',ht.max().round(4))
+import os
+T=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','textures')+os.sep
+for f,p,ex in [('front',1024,()),('back',1024,()),('roof_left',1024,()),('roof_right',1024,[(611,455,98,.042)]),('side_left',1000,()),('side_right',1000,())]:
+    heightmap(T+f+'.jpg',p,T+f+'_h.png',extra=ex)
