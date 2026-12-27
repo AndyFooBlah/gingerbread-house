@@ -190,8 +190,10 @@ const circles=[],boxes=[];
 const collider=(x,z,r)=>circles.push({x:x*S,z:z*S,r:r*S});
 
 // Photo textures: the four faces of the real house, perspective-corrected from the family photos.
+// Bump TV whenever a texture changes: images are cached for a day, the page is not.
+const TV='?v=20261227a';
 const texLoader=new THREE.TextureLoader();
-const photo=f=>{const t=texLoader.load('textures/'+f);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return new THREE.MeshStandardMaterial({map:t,roughness:.78,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})};
+const photo=f=>{const t=texLoader.load('textures/'+f+TV);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return new THREE.MeshStandardMaterial({map:t,roughness:.78,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})};
 const photoFront=photo('front.jpg'),photoBack=photo('back.jpg'),photoRoofL=photo('roof_left.jpg'),photoRoofR=photo('roof_right.jpg'),
       photoSideL=photo('side_left.jpg'),photoSideR=photo('side_right.jpg');
 // Raised icing and candy: a height map made from each photo (white icing becomes a rounded bead,
@@ -226,7 +228,7 @@ function reliefPhoto(w,h,segX,segY,m,hmap,uvr=null,keep=null,snap=null){
       pos.setZ(i,v/255*HMAX)}
     pos.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere();o.castShadow=true;
   };
-  img.src='textures/'+hmap;
+  img.src='textures/'+hmap+TV;
   return o}
 
 // A tree-shaped cookie with a bite taken out of it (both trees by the house have been nibbled).
@@ -363,7 +365,7 @@ function buildHouse(){
   // --- the two tree cookies, both already nibbled ---
   // --- the two tree cookies, both already nibbled, wearing their photos ---
   const treeEdge=gbMat(.32,.44,null,'#a87440');
-  const treePhoto=f=>{const t=texLoader.load('textures/'+f);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return new THREE.MeshStandardMaterial({map:t,roughness:.8})};
+  const treePhoto=f=>{const t=texLoader.load('textures/'+f+TV);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return new THREE.MeshStandardMaterial({map:t,roughness:.8})};
   // front right: standing beside the right wall, its top bitten off flat (photo from the right side)
   {const t=new THREE.Group();t.position.set(.6,B,.42);t.rotation.y=Math.PI/2;H.add(t);
    add(t,nibbledTree([0,.62,.26]),[treePhoto('tree_right.jpg'),treeEdge]);
@@ -666,7 +668,7 @@ const snowBase=snowPos.slice(),B0=BOARD.top;
 // ---------- footprints in the snow ----------
 const FP=320;
 const prints=new THREE.InstancedMesh(new THREE.CircleGeometry(1,12).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0xbac6e2,roughness:1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),FP);
-prints.count=0;prints.receiveShadow=true;scene.add(prints);
+prints.count=0;prints.receiveShadow=true;prints.frustumCulled=false;scene.add(prints);   // its bounding sphere is computed once, from the first prints, so culling would hide later ones
 let fpIdx=0,fpDist=0,fpSide=1;
 function addPrint(x,z,yaw){
   const off=fpSide*.14;fpSide=-fpSide;

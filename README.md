@@ -50,3 +50,5 @@ firebase deploy --only hosting --project gingerbread-house-526b35
 - Both tree cookies wear their own photos, stretched row by row to the cookie outline.
 - `icons/` and `manifest.webmanifest` let the page be added to an iPad home screen.
 - The original photos are not in this repository, because they show the inside of a home.
+
+Texture URLs carry a version tag (`TV` in `index.html`). Images are cached for a day and the page is not, so bump `TV` whenever a texture changes.
