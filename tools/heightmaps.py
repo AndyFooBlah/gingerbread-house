@@ -3,7 +3,7 @@ White icing becomes a rounded bead, each candy a dome. Run: python3 tools/height
 import cv2,numpy as np,sys,os
 HMAX=.08          # model units represented by 255 in the height map
 PXU=1024           # texture pixels per model unit (roofs); sides use 1000
-def heightmap(path,pxu,out,scale=.5,show=None,extra=()):
+def heightmap(path,pxu,out,scale=.5,show=None,extra=(),flat=()):
     im=cv2.imread(path);h,w=im.shape[:2];roof=os.path.exists(path.replace('.jpg','_candy_mask.png'))
     hsv=cv2.cvtColor(cv2.GaussianBlur(im,(5,5),0),cv2.COLOR_BGR2HSV).astype(int)
     H,S,V=hsv[...,0],hsv[...,1],hsv[...,2]
@@ -45,6 +45,8 @@ def heightmap(path,pxu,out,scale=.5,show=None,extra=()):
     for (cx,cy,r,hm) in extra:   # candies the colour masks split up, such as the striped peppermint
         yy,xx=np.mgrid[0:h,0:w];t=np.clip(1-np.hypot(xx-cx,yy-cy)/r,0,1)
         ht=np.maximum(ht,hm*np.sqrt(1-(1-t)**2))
+    for (x0,y0,x1,y1) in flat:   # pieces modelled as solid meshes in the page (the door awning): no relief there
+        ht[y0:y1,x0:x1]=0
     ht=cv2.GaussianBlur(ht.astype(np.float32),(0,0),1.0)
     small=cv2.resize(ht,(int(w*scale),int(h*scale)),interpolation=cv2.INTER_AREA)
     cv2.imwrite(out,np.clip(small/HMAX*255,0,255).astype(np.uint8))
@@ -53,5 +55,6 @@ def heightmap(path,pxu,out,scale=.5,show=None,extra=()):
     print(out,small.shape,'max',ht.max().round(4))
 import os
 T=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','textures')+os.sep
+FLAT={'front':[(228,668,752,872),(345,592,458,728)]}   # awning tubes and the gumdrop above them
 for f,p,ex in [('front',1024,()),('back',1024,()),('roof_left',1024,()),('roof_right',1024,()),('side_left',1000,()),('side_right',1000,())]:
-    heightmap(T+f+'.jpg',p,T+f+'_h.png',extra=ex)
+    heightmap(T+f+'.jpg',p,T+f+'_h.png',extra=ex,flat=FLAT.get(f,()))
