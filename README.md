@@ -44,5 +44,9 @@ firebase deploy --only hosting --project gingerbread-house-526b35
   `tools/heightmaps.py`. White icing becomes a rounded bead and each candy a dome, and the page
   lifts a finely divided copy of each photo surface by that height, so garlands, gumdrops, the
   peppermint and the sour log stand up from the roof where they are in the pictures.
+- The real candies on the roof (the sour logs, gumdrops, candy slices and the round peppermint)
+  are solid 3D pieces placed where the roof photos show them, listed in `textures/roof_candy.json`
+  by `tools/roofcandy.py`. Sprinkles are flat, chunky pieces that sit on top of the icing.
+- Both tree cookies wear their own photos, stretched row by row to the cookie outline.
 - `icons/` and `manifest.webmanifest` let the page be added to an iPad home screen.
 - The original photos are not in this repository, because they show the inside of a home.

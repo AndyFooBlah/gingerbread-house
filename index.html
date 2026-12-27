@@ -135,8 +135,8 @@ function tube(parent,pts,r,m=mat(ICING),caps=true,closed=false){
 const gdGeo=new THREE.LatheGeometry([[0,0],[.5,0],[.53,.08],[.5,.36],[.42,.62],[.28,.82],[.12,.93],[0,.95]].map(p=>new THREE.Vector2(...p)),22);
 function gumdrop(parent,c,p,d=.065,tall=1,r=[0,0,0]){return add(parent,gdGeo,sugar(c),p,r,[d,d*tall,d])}
 // Sour candy log: sugared side, pale core showing at the ends.
-const logEnd=c=>matCache['e'+c]??=new THREE.MeshStandardMaterial({roughness:.6,map:tex(cvs(64,64,g=>{g.fillStyle='#'+new THREE.Color(c).getHexString();g.fillRect(0,0,64,64);g.fillStyle='#fff4dc';g.beginPath();g.arc(32,32,21,0,7);g.fill()}))});
-function sourLog(parent,c,p,r,len=.11,d=.048){const o=new THREE.Mesh(CYL,[sugar(c),logEnd(c),logEnd(c)]);o.position.set(...p);o.rotation.set(...r);o.scale.set(d/2,len,d/2);o.castShadow=o.receiveShadow=true;parent.add(o);return o}
+const logEnd=(c,core='#fff4dc')=>matCache['e'+c+core]??=new THREE.MeshStandardMaterial({roughness:.6,map:tex(cvs(64,64,g=>{g.fillStyle='#'+new THREE.Color(c).getHexString();g.fillRect(0,0,64,64);g.fillStyle=core;g.beginPath();g.arc(32,32,21,0,7);g.fill()}))});
+function sourLog(parent,c,p,r,len=.11,d=.048,core){const o=new THREE.Mesh(CYL,[sugar(c),logEnd(c,core),logEnd(c,core)]);o.position.set(...p);o.rotation.set(...r);o.scale.set(d/2,len,d/2);o.castShadow=o.receiveShadow=true;parent.add(o);return o}
 // Peppermint: a squashed sphere whose stripes meet in the middle like a starlight mint.
 const mintMat=new THREE.MeshStandardMaterial({roughness:.3,map:tex(cvs(256,64,g=>{g.fillStyle='#fff';g.fillRect(0,0,256,64);g.fillStyle='#d8222c';for(let i=0;i<12;i++){g.beginPath();const x=i*256/12;g.moveTo(x,0);g.lineTo(x+10,0);g.lineTo(x+22,64);g.lineTo(x+12,64);g.fill()}}))});
 function peppermint(parent,p,r,d=.075){return add(parent,SPH,mintMat,p,r,[d/2,d*.3,d/2])}
@@ -197,7 +197,10 @@ const photoFront=photo('front.jpg'),photoBack=photo('back.jpg'),photoRoofL=photo
 // Raised icing and candy: a height map made from each photo (white icing becomes a rounded bead,
 // each candy a dome) lifts a finely divided copy of the photo surface, so the decorations stand
 // up exactly where they are in the picture.  255 in the map = HMAX model units.
-const HMAX=.064;
+const HMAX=.08;
+// Candies found in the roof photos (tools/roofcandy.py): position in texture units from the
+// photo's top-left (x along the slope, z from the back), size, axis and colour.
+const ROOF_CANDY={"roof_left":[{"t":"log","c":14172748,"core":"#3f9a3c","x":0.31,"z":0.3245,"len":0.2844,"d":0.1102,"ax":[-0.967,-0.255],"base":0.0},{"t":"gum","c":15895074,"x":0.5252,"z":0.7608,"d":0.0874,"tall":1.15,"base":0.0}],"roof_right":[{"t":"mint","c":0,"x":0.5967,"z":0.4443,"d":0.16,"base":0.0},{"t":"gum","c":4928850,"x":0.1191,"z":0.3477,"d":0.085,"tall":1.15,"base":0.0},{"t":"gum","c":8826172,"x":0.1743,"z":0.6181,"d":0.0812,"tall":1.15,"base":0.0},{"t":"gum","c":14170682,"x":0.9859,"z":0.1815,"d":0.1112,"tall":0.6,"base":0.0},{"t":"gum","c":15764002,"x":0.9957,"z":0.27,"d":0.1053,"tall":0.6,"base":0.0},{"t":"stand","c":15114314,"x":0.0869,"z":0.8574,"d":0.075,"len":0.15,"lean":0.38,"base":0.0},{"t":"gum","c":15764002,"x":0.0374,"z":1.1033,"d":0.084,"tall":1.15,"base":0.0}]};
 const RELIEF_Q=(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0)?.65:1; // lighter meshes on tablets
 function reliefPhoto(w,h,segX,segY,m,hmap,uvr=null,keep=null,snap=null){
   const g=new THREE.PlaneGeometry(w,h,Math.round(segX*RELIEF_Q),Math.round(segY*RELIEF_Q));
@@ -303,6 +306,17 @@ function buildHouse(){
     for(const z of[DR/2,-DR/2])for(let i=0;i<16;i++){const u=R(.04,L-.02);spr.push({k:rnd()<.55?'dot':'leaf',p:V(s*u,RT+.03+R(-.004,.004),z+R(-.012,.012)),c:rnd()<.55?C.red:C.green,s:R(1.1,1.5)})}
     for(let i=0;i<24;i++)spr.push({k:pick(['dot','dot','leaf','tree']),p:V(s*(L+.004),RT+.025,R(-DR/2,DR/2)),c:pick([C.red,C.green]),s:R(1.1,1.4)});
     sprinkle(g,spr,'y');
+    // the real candies stand up as solid pieces where the photo shows them
+    for(const k of ROOF_CANDY[s>0?'roof_right':'roof_left']){
+      const x=s>0?k.x:-L+k.x,z=-DR/2+k.z,y=RT+.0015+k.base;
+      if(k.t==='gum')gumdrop(g,k.c,[x,y-.006,z],k.d,k.tall,[0,R(0,3),0]);
+      else if(k.t==='log')sourLog(g,k.c,[x,y+k.d*.42,z],[0,Math.atan2(-k.ax[1],k.ax[0]),Math.PI/2],k.len,k.d,k.core);
+      else if(k.t==='mint')add(g,SPH,mintMat,[x,y+k.d*.44,z],[.1,R(0,3),0],[k.d/2,k.d*.47,k.d/2]);   // a whole round peppermint ball
+      else if(k.t==='stand'){ // a log standing up by the ridge, leaning toward the front: undo the slab's tilt
+        const o=sourLog(g,k.c,[0,0,0],[0,0,0],k.len,k.d,k.core);o.rotation.order='ZYX';o.rotation.set(k.lean,0,s*A);
+        const ax=new THREE.Vector3(0,1,0).applyEuler(o.rotation);o.position.set(x,y,z).addScaledVector(ax,k.len*.42)}}
+    // the red gumdrop stuck on the left eave, seen in the side photo
+    if(s<0)gumdrop(g,C.red,[s*(L-.02),RT-.005,-.135],.07,1.2,[0,0,-s*.6]);
   }
 
   // --- ridge: thick white icing with a red sprinkle stripe, piled with candy ---
@@ -311,11 +325,6 @@ function buildHouse(){
   {const spr=[];for(let i=0;i<60;i++)spr.push({k:'rod',p:V(R(-.012,.012),ry+.042,R(-DR/2,DR/2)),c:rnd()<.8?C.red:C.green,s:R(1,1.4),a:R(-.3,.3)});sprinkle(H,spr)}
   const top=ry+.03;
   for(const [z,c,t] of [[.26,C.lime,1.35],[.1,C.lime,1.35],[-.07,C.lime,1.35],[-.18,C.purple,1.1],[-.28,C.lime,1.35],[-.41,C.lime,1.35],[-.53,C.purple,1.1]])gumdrop(H,c,[R(-.02,.02),top,z],.062,t,[R(-.15,.15),0,R(-.15,.15)]);
-  sourLog(H,0xf29b55,[.02,top+.02,.46],[Math.PI/2+.2,0,.3]);
-  sourLog(H,C.red,[-.04,top+.022,.41],[0,0,Math.PI/2-.2]);
-  sourLog(H,C.yellow,[.06,top+.045,.35],[.5,0,-.35]);
-  gumdrop(H,C.orange,[-.05,top,.53],.06,1.3,[.3,0,.4]);
-  tube(H,[V(.03,top+.01,.55),V(.05,top+.04,.59),V(.04,top+.07,.56)],.012,mat(0xf7d3dc,.5));
 
   // --- chimney on the right slab near the front, dripping icing, red logs on top ---
   {const x=.2,z=.29,surf=ry-x*Math.tan(A),h=.27,y0=surf-.07;
@@ -340,28 +349,16 @@ function buildHouse(){
   }
 
   // --- the two tree cookies, both already nibbled ---
-  const treeDough=gbMat(.32,.44,null,'#a87440');
-  // front right: standing beside the right wall, top bitten off
+  // --- the two tree cookies, both already nibbled, wearing their photos ---
+  const treeEdge=gbMat(.32,.44,null,'#a87440');
+  const treePhoto=f=>{const t=texLoader.load('textures/'+f);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return new THREE.MeshStandardMaterial({map:t,roughness:.8})};
+  // front right: standing beside the right wall, its top bitten off flat (photo from the right side)
   {const t=new THREE.Group();t.position.set(.6,B,.42);t.rotation.y=Math.PI/2;H.add(t);
-   add(t,nibbledTree([-.075,.4,.085]),treeDough);
-   const fz2=.03,spr=[];
-   const gl=tube(t,[V(-.11,.07,fz2),V(-.03,.12,fz2),V(.06,.08,fz2),V(.1,.13,fz2)],.004,icing,false);
-   const gl2=tube(t,[V(-.08,.2,fz2),V(0,.25,fz2),V(.06,.21,fz2)],.004,icing,false);
-   for(let i=0;i<11;i++)spr.push({k:i%2?'cane':'leaf',p:gl.getPoint(i/10).add(V(0,0,.006)),c:i%2?C.red:C.green,s:1.3});
-   for(let i=0;i<7;i++)spr.push({k:i%2?'cane':'leaf',p:gl2.getPoint(i/6).add(V(0,0,.006)),c:i%2?C.red:C.green,s:1.3});
-   spr.push({k:'flake',p:V(-.08,.27,fz2+.004),c:C.blue,s:1},{k:'flake',p:V(.08,.03,fz2+.004),c:0xffffff,s:.9});
-   for(let i=0;i<6;i++)spr.push({k:'dot',p:V(R(-.08,.08),R(.05,.28),fz2+.002),c:C.red,s:1.3});
-   sprinkle(t,spr,'z');
-   tube(t,[V(-.04,.12,fz2),V(-.06,.17,fz2),V(-.02,.15,fz2),V(-.04,.21,fz2),V(.01,.18,fz2)],.009,mat(C.red,.45));
-   boxes.push({x0:.58*S,x1:.66*S,z0:.26*S,z1:.58*S,top:.42*S})}
-  // left side: leaning against the wall, a bite out of the upper right
-  {const t=new THREE.Group();t.position.set(-.67,B,-.05);t.rotation.set(-.42,-Math.PI/2,0,'YXZ');H.add(t);
-   add(t,nibbledTree([.1,.33,.095]),treeDough);
-   const fz2=.03,spr=[];
-   for(let i=0;i<5;i++)tube(t,[V(-.08+i*.012,.06+i*.045,fz2),V(-.02+i*.01,.08+i*.045,fz2+.002),V(.04+i*.004,.055+i*.045,fz2)],.006,mat(C.red,.45));
-   for(let i=0;i<10;i++)spr.push({k:i%2?'cane':'leaf',p:V(R(-.1,.06),R(.05,.26),fz2+.004),c:i%2?C.red:C.green,s:1.3});
-   spr.push({k:'flake',p:V(-.06,.24,fz2+.004),c:C.blue,s:1});
-   sprinkle(t,spr,'z');
+   add(t,nibbledTree([0,.62,.26]),[treePhoto('tree_right.jpg'),treeEdge]);
+   boxes.push({x0:.58*S,x1:.66*S,z0:.26*S,z1:.58*S,top:.4*S})}
+  // left side: leaning back against the wall and tipped sideways, a bite out of the upper right
+  {const t=new THREE.Group();t.position.set(-.67,B,-.05);t.rotation.set(-.42,-Math.PI/2,-.3,'YXZ');H.add(t);
+   add(t,nibbledTree([.1,.33,.095]),[treePhoto('tree_left.jpg'),treeEdge]);
    collider(-.63,-.05,.07)}
 
   // --- sugar figures on the board ---
