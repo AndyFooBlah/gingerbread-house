@@ -55,6 +55,13 @@ firebase deploy --only hosting --project gingerbread-house-526b35
 - The miniature on the table is a clone of everything outside the house, scaled down. It shares
   geometry and materials with the big house, but its photo faces get coarser relief grids, it casts
   no shadows and it is drawn only while the front door is open.
+- Walking up to the miniature shrinks you into it, as many times as you like, and walking off the
+  edge of the table grows you back into the world above. Every world below the first is the same,
+  so nothing is nested: when a shrink ends, the walker is moved by the map that takes the miniature
+  onto the house and made full size again, and a copy of the house scaled up by that map (`giant`,
+  its miniature removed, its outside decoration hidden) becomes the room around the table. Growing
+  applies the inverse map. The giant room copies the house's animated parts every frame, and its
+  lights are the lamp-post lights, moved and brightened, so the shaders never recompile.
 - `icons/` and `manifest.webmanifest` let the page be added to an iPad home screen.
 - The original photos are not in this repository, because they show the inside of a home.
 

@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Gingerbread house in the snow</title>
-<meta name="claude:search" content="A 3D first-person walk around a life-size gingerbread house in a snowy winter landscape at dusk. The house is decorated with white icing, gumdrops, sour candy logs, peppermints, a striped awning, a wreath and sugar figures of a bear, a fox and reindeer. The front door swings open onto a candlelit room with a fireplace, stockings, a pig and a dragon sipping cocoa at a table that holds a miniature copy of the house, a little Christmas tree and a chandelier. Walk with the keyboard and mouse, or touch controls on a phone, through pine trees, falling snow and a frozen pond. A cozy holiday walking simulator.">
+<meta name="claude:search" content="A 3D first-person walk around a life-size gingerbread house in a snowy winter landscape at dusk. The house is decorated with white icing, gumdrops, sour candy logs, peppermints, a striped awning, a wreath and sugar figures of a bear, a fox and reindeer. The front door swings open onto a candlelit room with a fireplace, stockings, a pig and a dragon sipping cocoa at a table that holds a miniature copy of the house (walk up to it to shrink into it, again and again, and walk off the table to grow back), a little Christmas tree and a chandelier. Walk with the keyboard and mouse, or touch controls on a phone, through pine trees, falling snow and a frozen pond. A cozy holiday walking simulator.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23182349'/%3E%3Cpath d='M14 30 32 13l18 17v21H14z' fill='%23c78d52'/%3E%3Cpath d='M9 33 32 11l23 22' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M27 51V39a5 5 0 0 1 10 0v12z' fill='%23a5662f'/%3E%3Ccircle cx='32' cy='9' r='4' fill='%2357c043'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;700&display=swap">
@@ -31,6 +31,8 @@ button{font:700 18px Nunito,sans-serif;border:0;border-radius:999px;cursor:point
 #keys{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;margin-top:22px;font-size:14px;color:#c9d0ea}
 kbd{font:700 13px Nunito,sans-serif;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:1px 7px}
 #load{margin-top:14px;font-size:14px;color:#aab3d6}
+#toast{position:fixed;left:50%;top:16%;transform:translateX(-50%);max-width:86vw;text-align:center;color:#fff;font-size:20px;text-shadow:0 2px 8px rgba(0,0,0,.7);opacity:0;transition:opacity .6s;pointer-events:none;z-index:5}
+#toast.show{opacity:1}
 #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.7);pointer-events:none;z-index:2}
 #menu,#fs{position:fixed;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));z-index:4;background:rgba(20,28,58,.6);color:#fff;width:44px;height:44px;font-size:20px;line-height:1}
 #fs{left:calc(64px + env(safe-area-inset-left));display:none}
@@ -47,7 +49,7 @@ kbd{font:700 13px Nunito,sans-serif;background:rgba(255,255,255,.12);border:1px 
 <div id="start">
   <div id="card">
     <h1>The gingerbread house</h1>
-    <p>The gingerbread house we built, iced and decorated, now life-size in a snowy wood at dusk. Walk around it, look up at the candy on the roof, wave back at the fox, the bear and the reindeer, then step through the front door to find a pig and a dragon sipping cocoa by the fire.</p>
+    <p>The gingerbread house we built, iced and decorated, now life-size in a snowy wood at dusk. Walk around it, look up at the candy on the roof, wave back at the fox, the bear and the reindeer, then step through the front door to find a pig and a dragon sipping cocoa by the fire. Then walk up to the little house on their table and see what happens.</p>
     <button id="go" type="button">Start walking</button>
     <div id="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</span><span>Mouse to look</span><span><kbd>Shift</kbd> run</span><span><kbd>Space</kbd> jump</span><span><kbd>Esc</kbd> pause</span></div>
     <div id="load">Loading the snow…</div>
@@ -55,6 +57,7 @@ kbd{font:700 13px Nunito,sans-serif;background:rgba(255,255,255,.12);border:1px 
 </div>
 <canvas id="c"></canvas>
 <div id="cross"></div>
+<div id="toast" aria-live="polite"></div>
 <button id="menu" type="button" aria-label="Pause and show help">☰</button>
 <button id="fs" type="button" aria-label="Full screen">⤢</button>
 <div id="joy"><div id="knob"></div></div>
@@ -252,7 +255,8 @@ function nibbledTree(bite){
 
 // ---------- little animations for the figures ----------
 const critters=[];   // per-frame updates, called from frame()
-const pivot=(parent,p)=>{const g=new THREE.Group();g.position.set(...p);parent.add(g);return g};
+const pivot=(parent,p)=>{const g=new THREE.Group();g.position.set(...p);g.userData.anim=1;parent.add(g);return g};   // anim: copied onto the giant room each frame
+const structMats=new Set();let nOutside=0;   // wall and roof dough (the giant room shows only these outside parts); count of outside parts
 // st.wave rises when the walker comes close and for a few seconds every so often; st.look turns the head toward the walker
 function critter(g,ph,fn){const st={wave:0,look:0,near:0};
   critters.push((t,dt)=>{
@@ -276,7 +280,7 @@ function buildHouse(){
   const B=BOARD.top;
 
   // --- walls: plain dough bodies; the front and back carry the photos on their outside faces ---
-  const dough=gbMat(1.2,1.2,null,'#b07e4a'),brickS=gbMat(D,EH,bricks,'#b07e4a');
+  const dough=gbMat(1.2,1.2,null,'#b07e4a'),brickS=gbMat(D,EH,bricks,'#b07e4a');structMats.add(dough).add(brickS);
   const wallShape=(w,h,peak)=>{const s=new THREE.Shape();s.moveTo(-w/2,0);s.lineTo(w/2,0);s.lineTo(w/2,h);if(peak)s.lineTo(0,h+peak);s.lineTo(-w/2,h);s.closePath();return s};
   function wall(shape,m,u0,uS,vS){const g=new THREE.ExtrudeGeometry(shape,{depth:TH,bevelEnabled:true,bevelThickness:.006,bevelSize:.006,bevelSegments:1});planarUV(g,u0,0,uS,vS);const grp=new THREE.Group();add(grp,g,m).position.y=B;H.add(grp);return grp}
   const inGable=(x,y)=>y>=0&&(y<=EH?Math.abs(x)<=W/2:Math.abs(x)<=W/2*(RY-y)/RR);
@@ -373,7 +377,7 @@ function buildHouse(){
    add(m,SPH,mat(0xf2d36b,.55),[0,-.035,.016],[0,0,0],[.036,.028,.018]);
    for(const x of[-.012,.012])add(m,SPH,mat(C.red,.4),[x,-.04,.033],[0,0,0],.0055);
    for(const x of[-.02,.02]){add(m,SPH,mat(0xffffff,.3),[x,.012,.02],[0,0,0],.008);add(m,SPH,mat(C.black,.3),[x,.012,.026],[0,0,0],.0045)}
-   const ears=[-1,1].map(x=>{add(m,SPH,mat(0x9e6c3c,.6),[x*.035,.04,.0],[0,0,0],.012);return add(m,SPH,mat(C.pink,.55),[x*.06,.05,-.005],[0,0,x*.6],[.04,.022,.01])});
+   const ears=[-1,1].map(x=>{add(m,SPH,mat(0x9e6c3c,.6),[x*.035,.04,.0],[0,0,0],.012);const e=add(m,SPH,mat(C.pink,.55),[x*.06,.05,-.005],[0,0,x*.6],[.04,.022,.01]);e.userData.anim=1;return e});
    critter(m,2,(t,dt,st)=>ears.forEach((e,i)=>e.rotation.z=(i?1:-1)*(.6+.12*Math.sin(t*2.3+i*.7)+st.wave*.3*Math.sin(t*8+i))));
    sprinkle(m,[{k:'leaf',p:V(-.02,.055,.02),c:C.green,s:1.4},{k:'dot',p:V(.0,.06,.02),c:C.red,s:1.8},{k:'dot',p:V(.012,.055,.02),c:C.red,s:1.8}],'z');
   }
@@ -431,7 +435,7 @@ function buildHouse(){
    add(hd,SPH,mat(0xd9ad78,.5),[0,.02,.033],[0,0,0],[.014,.012,.014]);
    add(hd,SPH,mat(C.red,.35),[0,.023,.047],[0,0,0],.008);
    for(const x of[-.011,.011])add(hd,SPH,mat(C.black,.3),[x,.037,.029],[0,0,0],.0035);
-   const ears=[-1,1].map(x=>add(hd,SPH,mat(C.pink,.55),[x*.03,.062,.005],[0,0,x*.7],[.028,.014,.008]));
+   const ears=[-1,1].map(x=>add(hd,SPH,mat(C.pink,.55),[x*.03,.062,.005],[0,0,x*.7],[.028,.014,.008]));ears.forEach(e=>e.userData.anim=1);
    critter(g,4,(t,dt,st)=>{const w=st.wave;
      leg.rotation.set(-w*1.45,0,w*.4*Math.sin(t*9));
      bd.rotation.y=.28*Math.sin(t*.27+2);bd.rotation.z=.035*Math.sin(t*1.1)+w*.05;
@@ -485,7 +489,7 @@ function buildHouse(){
    for(let i=0;i<14;i++){const x=R(-.86,.7),z=R(-.74,.84);if(Math.abs(x)<.52&&Math.abs(z)<D/2+.02)continue;add(H,SPH,icing,[x,B+.004,z],[0,R(0,3),0],[R(.015,.04),R(.006,.014),R(.012,.025)])}
    sprinkle(H,spr,'y')}
 
-  const outside=[...H.children];
+  const outside=[...H.children];nOutside=outside.length;
   const tb=buildInterior(H,B,icing);
   // the miniature: a copy of everything outside (board, walls, roof, candy, figures), shrunk onto the table.
   // Geometry and materials are shared with the big house; the copy casts no shadows and carries no lights.
@@ -510,7 +514,7 @@ const doorBox={x0:0,x1:0,z0:0,z1:0,top:99,active:true},openDoorBox={x0:0,x1:0,z0
 const flames=[],inLights=[];
 const flameMat=new THREE.MeshStandardMaterial({color:0xffb040,emissive:0xff9a20,emissiveIntensity:2.4,roughness:.5});
 const flameCore=new THREE.MeshStandardMaterial({color:0xffe9a0,emissive:0xffe070,emissiveIntensity:2.6,roughness:.5});
-function flame(parent,p,s,m=flameMat){const f=add(parent,SPH,m,p.toArray(),[0,0,0],s);f.castShadow=false;f.userData.sy=f.scale.y;flames.push(f);return f}
+function flame(parent,p,s,m=flameMat){const f=add(parent,SPH,m,p.toArray(),[0,0,0],s);f.castShadow=false;f.userData.sy=f.scale.y;f.userData.anim=1;flames.push(f);return f}
 function candle(parent,x,y,z,h=.04,r=.008,col=0xfff4e2){
   add(parent,CYL,mat(col,.6),[x,y+h/2,z],[0,0,0],[r,h,r]);
   add(parent,CYL,mat(0x222222,.8),[x,y+h+.002,z],[0,0,0],[.0012,.004,.0012]);
@@ -538,7 +542,7 @@ function cocoaDrinker(c,kind,ph){
     add(hd,CYL,dark,[0,.027,.038],[Math.PI/2,0,0],[.015,.012,.013]);
     for(const x of[-.005,.005])add(hd,SPH,mat(0x8a3a4c,.5),[x,.027,.0445],[0,0,0],.0035);
     for(const x of[-.022,.022])add(hd,SPH,mat(0xf07a8c,.6),[x,.022,.027],[0,0,0],[.007,.005,.003]);
-    ears=[-1,1].map(x=>add(hd,CONE,skin,[x*.021,.062,.0],[.35,0,-x*.45],[.011,.022,.007]));
+    ears=[-1,1].map(x=>add(hd,CONE,skin,[x*.021,.062,.0],[.35,0,-x*.45],[.011,.022,.007]));ears.forEach(e=>e.userData.anim=1);
     add(bd,new THREE.TorusGeometry(.024,.007,6,18),mat(0x2e8a4a,.8),[0,.075,.004],[Math.PI/2,0,0]);   // a green scarf
   }else{
     add(hd,SPH,skin,[0,.034,.004],[0,0,0],[.031,.029,.03]);
@@ -552,7 +556,7 @@ function cocoaDrinker(c,kind,ph){
     const tt=tube(tail,[V(0,0,0),V(.028,-.004,.012),V(.045,-.03,.03),V(.04,-.055,.04)],.008,skin,false);
     add(tail,CONE,mat(0xf0a030,.5),tt.getPoint(1).toArray(),[2.6,0,0],[.008,.014,.004]);
     for(const x of[-1,1]){const m=new THREE.MeshStandardMaterial({color:0xe8e8ee,transparent:true,opacity:0,roughness:1,depthWrite:false});
-      const o=add(hd,SPHlo,m,[x*.007,.031,.056],[0,0,0],.004);o.castShadow=false;o.visible=false;puffs.push(o)}
+      const o=add(hd,SPHlo,m,[x*.007,.031,.056],[0,0,0],.004);o.castShadow=false;o.visible=false;o.userData.anim=2;puffs.push(o)}
   }
   for(const x of[-.014,.014]){add(hd,SPH,pig?blk:wht,[x,.045,pig?.031:.024],[0,0,0],pig?.0042:.0085);if(!pig)add(hd,SPH,blk,[x*1.05,.046,.031],[0,0,0],.0045)}
   // both arms and the mug move together, pivoting at the shoulders
@@ -564,7 +568,7 @@ function cocoaDrinker(c,kind,ph){
   add(mug,new THREE.TorusGeometry(.01,.003,6,12),mat(mc,.4),[0,.001,.018],[0,Math.PI/2,0]);
   for(let k=0;k<3;k++)add(mug,new THREE.BoxGeometry(.006,.006,.006),mat(0xffffff,.8),[R(-.007,.007),.018,R(-.007,.007)],[R(0,1),R(0,1),0]);
   // wisps of steam over the mug, drawn in the chair's frame so they rise straight up
-  const steam=[0,1,2].map(()=>{const m=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:0,roughness:1,depthWrite:false});const o=add(c,SPHlo,m,[0,0,0],[0,0,0],.005);o.castShadow=o.receiveShadow=false;return o});
+  const steam=[0,1,2].map(()=>{const m=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:0,roughness:1,depthWrite:false});const o=add(c,SPHlo,m,[0,0,0],[0,0,0],.005);o.castShadow=o.receiveShadow=false;o.userData.anim=1;return o});
   let look=0;
   critters.push((t,dt)=>{
     const cyc=(t+ph)%7.5,e=x=>x*x*(3-2*x);
@@ -743,7 +747,7 @@ function groundH(x,z){if(inBoard(x,z))return BOARD.top*S;const h=terrain(x,z);re
     trees.forEach((t,i)=>{q.setFromAxisAngle(V(0,1,0),t.x*7.1+t.z*3.3);m.compose(V(t.x,terrain(t.x,t.z)-.1,t.z),q,V(t.s,t.s,t.s));im.setMatrixAt(i,m)});
     im.castShadow=true;im.receiveShadow=true;scene.add(im)
   }
-  trees.forEach(t=>circles.push({x:t.x,z:t.z,r:.45*t.s}));
+  trees.forEach(t=>circles.push({x:t.x,z:t.z,r:.45*t.s,land:1}));
 }
 
 // ---------- candy-cane lamp posts along the path to the door ----------
@@ -756,7 +760,7 @@ for(const [x,z,side] of [[-3.4,9,1],[3.4,9,-1],[-3.4,16,1],[3.4,16,-1],[-3.4,23,
   add(g,SPH,new THREE.MeshStandardMaterial({color:0xffd9a0,emissive:0xffb050,emissiveIntensity:2.2}),[tip.x,tip.y-.36,0],[0,0,0],.16);
   const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffc070,transparent:true,opacity:.7,depthWrite:false,blending:THREE.AdditiveBlending}));gl.scale.setScalar(1.6);gl.position.set(tip.x,tip.y-.36,0);g.add(gl);
   const pl=new THREE.PointLight(0xffb866,22,14,2);pl.position.set(tip.x,tip.y-.5,0);g.add(pl);pl.userData.base=22;lamps.push(pl);
-  circles.push({x,z,r:.25});
+  circles.push({x,z,r:.25,land:1});
 }
 // warm floodlights on the house, as if from the lamp posts and the woods
 for(const [x,y,z,i] of [[9,2,16,120],[-12,3,-10,90],[14,4,-8,80]]){
@@ -771,7 +775,7 @@ for(const [x,y,z,i] of [[9,2,16,120],[-12,3,-10,90],[14,4,-8,80]]){
  add(g,CONE,mat(0xf07a1c,.5),[0,2.55,.5],[Math.PI/2,0,0],[.06,.3,.06]);
  add(g,new THREE.TorusGeometry(.4,.09,8,20),mat(C.red,.7),[0,2.2,0],[Math.PI/2,0,0]);
  for(const sx of[-1,1])add(g,CYL,mat(0x4a3020,.8),[sx*.85,1.95,0],[0,0,sx*1.0],[.03,.9,.03]);
- circles.push({x,z,r:.9})}
+ circles.push({x,z,r:.9,land:1})}
 
 const house=buildHouse();scene.add(house);
 
@@ -796,9 +800,59 @@ function addPrint(x,z,yaw){
   prints.setMatrixAt(fpIdx,m);fpIdx=(fpIdx+1)%FP;prints.count=Math.min(FP,prints.count+1);prints.instanceMatrix.needsUpdate=true
 }
 
+
+// ---------- gingerbread inception ----------
+// Walk up to the miniature on the table and you shrink into its world; walk off the edge of the table and you
+// grow back into the world above. Every world below the first is the same, so the scene never nests: when the
+// shrink ends, the player is moved by Rm (the map that takes the miniature onto the house) and becomes full size
+// again, the miniature's place is taken by the house itself, and `giant` (a copy of the house scaled up by Rm,
+// with its miniature removed) becomes the room around it. Growing applies the inverse map. `level` counts depth.
+let level=0,trans=null;
+const K=miniHouse.scale.x,tableG=miniHouse.parent;
+scene.updateMatrixWorld(true);
+const Hw=house.matrixWorld.clone(),Rm=Hw.clone().multiply(miniHouse.matrixWorld.clone().invert()),Rinv=Rm.clone().invert();
+const giant=house.clone(true),syncPairs=[];let giantMini=null;
+(function pair(a,b){if(a===miniHouse){giantMini=b;return}if(a.userData.anim)syncPairs.push([a,b]);a.children.forEach((c,i)=>pair(c,b.children[i]))})(house,giant);
+giantMini.removeFromParent();
+{const ls=[];giant.traverse(o=>{if(o.isLight)ls.push(o);else if(o.isMesh)o.castShadow=false});ls.forEach(l=>l.removeFromParent())}
+// from inside the giant room only the inner faces of the walls and roof show, so the outside decoration is hidden
+for(let i=0;i<nOutside;i++)giant.children[i].traverse(o=>{if(o.isMesh)o.visible=structMats.has(o.material)});
+giant.matrixAutoUpdate=false;giant.matrix.copy(Rm).multiply(Hw);giant.visible=false;scene.add(giant);
+// the giant room's lights are the lamp-post lights, moved and scaled up (so the number of lights, and the shaders, never change)
+const giantLights=inLights.map(({l,base})=>({pos:l.getWorldPosition(V(0,0,0)).applyMatrix4(Rm),color:l.color.clone(),dist:l.distance/K,base:base/(K*K)}));
+lamps.forEach(l=>{scene.attach(l);l.userData.pos=l.position.clone();l.userData.col=l.color.clone();l.userData.dist=l.distance});
+// the table, in the world where the player stands on it
+const tbC0=tableG.getWorldPosition(V(0,0,0)),toTop=(x,y,z)=>tableG.localToWorld(V(x,y,z)).applyMatrix4(Rm);
+const C1=toTop(0,.1795,0),topY1=C1.y,rimY1=toTop(0,.178,0).y,tableR1=.15*S/K,icingR1=.11*S/K;
+for(const [x,z,r] of [[.122,0,.03],[-.122,0,.03],[.055,-.095,.012],[-.035,-.1,.034]]){const p=toTop(x,.18,z);circles.push({x:p.x,z:p.z,r:r*S/K,top:1})}
+const landObjs=scene.children.filter(o=>!o.isLight&&o!==house&&o!==giant);
+function setMode(lv){const top=lv>0;
+  landObjs.forEach(o=>o.visible=!top);giant.visible=top;scene.fog.density=top?.0105*K:.0105;
+  lamps.forEach((l,i)=>{const g=top&&giantLights[i];l.position.copy(g?g.pos:l.userData.pos);l.color.copy(g?g.color:l.userData.col);l.distance=g?g.dist:l.userData.dist})}
+function floorAt(x,z){if(level===0||inBoard(x,z))return groundH(x,z);return Math.hypot(x-C1.x,z-C1.z)<icingR1?topY1:rimY1}
+function setLens(){const n=.05*player.ps,f=900*Math.max(player.ps,.06);if(camera.near!==n||camera.far!==f){camera.near=n;camera.far=f;camera.updateProjectionMatrix()}}
+const toastEl=document.getElementById('toast');let toastT=0;
+function toast(msg){toastEl.textContent=msg;toastEl.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>toastEl.classList.remove('show'),3200)}
+const smaller=n=>{const f=Math.round(Math.pow(1/K,n));return f<1e15?f.toLocaleString('en-US'):'unimaginably many'};
+function startShrink(dx,dz,d){   // fly onto the table in front of the miniature while shrinking
+  const ux=-dx/d,uz=-dz/d,to=tableG.localToWorld(V(ux*.08,.1795,uz*.08));
+  trans={kind:'shrink',u:0,dur:1.9,from:player.p.clone(),to,ps0:1,ps1:K,arc:.25}}
+function startGrow(){   // step off the table edge: become tiny in the world above, then grow while dropping to the floor
+  player.p.applyMatrix4(Rinv);level--;setMode(level);player.ps=K;doorOpen=0;insideF=1;
+  const dx=player.p.x-tbC0.x,dz=player.p.z-tbC0.z,d=Math.hypot(dx,dz)||1,r=.15*S+PR+.3;
+  trans={kind:'grow',u:0,dur:1.6,from:player.p.clone(),to:V(tbC0.x+dx/d*r,BOARD.top*S,tbC0.z+dz/d*r),ps0:K,ps1:1,arc:.15}}
+function stepTrans(dt){
+  trans.u=Math.min(1,trans.u+dt/trans.dur);const u=trans.u,e=u*u*(3-2*u);
+  player.p.lerpVectors(trans.from,trans.to,e);player.p.y+=Math.sin(Math.PI*u)*trans.arc;
+  player.ps=Math.exp(Math.log(trans.ps0)+(Math.log(trans.ps1)-Math.log(trans.ps0))*e);player.v.set(0,0,0);
+  if(u>=1){const kind=trans.kind;trans=null;player.ps=1;player.onGround=true;
+    if(kind==='shrink'){player.p.applyMatrix4(Rm);level++;setMode(level);doorOpen=0;insideF=0;toast(`Level ${level}: ${smaller(level)} times smaller than the house in the snow`)}
+    else{collide(player.p);toast(level?`Level ${level}: ${smaller(level)} times smaller than the house in the snow`:'Back to full size, in the snow')}}
+  setLens();camera.position.set(player.p.x,player.p.y+EYE*player.ps,player.p.z);camera.rotation.set(player.pitch,player.yaw,0,'YXZ')}
+
 // ---------- player ----------
 const EYE=1.65,PR=.35;
-const player={p:V(0,0,24),v:V(0,0,0),yaw:0,pitch:.05,onGround:true};
+const player={p:V(0,0,24),v:V(0,0,0),yaw:0,pitch:.05,onGround:true,ps:1};   // ps: the walker's size, below 1 while shrinking or growing
 player.p.y=groundH(player.p.x,player.p.z);
 const keys={};
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'&&document.pointerLockElement)e.preventDefault()});
@@ -835,20 +889,21 @@ addEventListener('touchcancel',()=>{joy.id=tl.id=null;joy.x=joy.y=0;knob.style.t
 let jumpReq=false;$('jump').addEventListener('touchstart',e=>{jumpReq=true;e.preventDefault()},{passive:false});
 
 function collide(p){
-  for(const c of circles){const dx=p.x-c.x,dz=p.z-c.z,min=c.r+PR;if(Math.abs(dx)<min&&Math.abs(dz)<min){const d=Math.hypot(dx,dz);if(d<min&&d>1e-6){p.x=c.x+dx/d*min;p.z=c.z+dz/d*min}}}
+  for(const c of circles){if(level>0?c.land:c.top)continue;const dx=p.x-c.x,dz=p.z-c.z,min=c.r+PR;if(Math.abs(dx)<min&&Math.abs(dz)<min){const d=Math.hypot(dx,dz);if(d<min&&d>1e-6){p.x=c.x+dx/d*min;p.z=c.z+dz/d*min}}}
   for(const b of boxes){if(p.y>b.top||b.active===false)continue;const qx=Math.max(b.x0,Math.min(p.x,b.x1)),qz=Math.max(b.z0,Math.min(p.z,b.z1));const dx=p.x-qx,dz=p.z-qz,d=Math.hypot(dx,dz);
     if(d<PR){if(d>1e-6){p.x=qx+dx/d*PR;p.z=qz+dz/d*PR}else{const pen=[p.x-b.x0,b.x1-p.x,p.z-b.z0,b.z1-p.z],i=pen.indexOf(Math.min(...pen));if(i===0)p.x=b.x0-PR;else if(i===1)p.x=b.x1+PR;else if(i===2)p.z=b.z0-PR;else p.z=b.z1+PR}}}
   const r=Math.hypot(p.x,p.z);if(r>135){p.x*=135/r;p.z*=135/r}
 }
 
 function update(dt){
+  if(trans){stepTrans(dt);return}
   const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y;
   const s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x;
   const run=keys.ShiftLeft||keys.ShiftRight||Math.hypot(joy.x,joy.y)>.95;
   const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
   let wx=-sy*f+cy*s,wz=-cy*f-sy*s;const wl=Math.hypot(wx,wz);if(wl>1){wx/=wl;wz/=wl}
   const speed=run?8:4.3;
-  const onIce=Math.hypot(player.p.x-POND.x,player.p.z-POND.z)<POND.r&&player.p.y<=ICE+.05;
+  const onIce=level===0&&Math.hypot(player.p.x-POND.x,player.p.z-POND.z)<POND.r&&player.p.y<=ICE+.05;
   const grip=player.onGround?(onIce?1.2:12):2;
   const k=1-Math.exp(-grip*dt);
   player.v.x+=(wx*speed-player.v.x)*k;player.v.z+=(wz*speed-player.v.z)*k;
@@ -861,15 +916,17 @@ function update(dt){
   const want=(Math.hypot(player.p.x-DOORX*S,player.p.z-D/2*S)<3.4||inside)?1:0;
   doorOpen+=(want-doorOpen)*(1-Math.exp(-2.5*dt));
   if(doorPivot)doorPivot.rotation.y=-doorOpen*1.55;
-  if(miniHouse)miniHouse.visible=doorOpen>.03;   // only seen through the open door or from inside
+  if(miniHouse)miniHouse.visible=doorOpen>.03||inside;   // only seen through the open door or from inside
   doorBox.active=doorOpen<.6;openDoorBox.active=doorOpen>=.6;
   insideF+=((inside?1:0)-insideF)*(1-Math.exp(-3*dt));
   collide(player.p);
-  const g=groundH(player.p.x,player.p.z);
+  if(level>0&&Math.hypot(player.p.x-C1.x,player.p.z-C1.z)>tableR1){startGrow();stepTrans(0);return}
+  if(inside){const dx=tbC0.x-player.p.x,dz=tbC0.z-player.p.z,d=Math.hypot(dx,dz);if(d<1.45&&(-sy*dx-cy*dz)/d>.5){startShrink(dx,dz,d);stepTrans(0);return}}
+  const g=floorAt(player.p.x,player.p.z);
   if(player.p.y<=g){player.p.y=g;player.v.y=0;player.onGround=true}else if(player.p.y>g+.05&&player.v.y!==0)player.onGround=false;
   if(player.onGround&&player.p.y-g<.3)player.p.y=g;
   const moved=Math.hypot(player.p.x-ox,player.p.z-oz);
-  if(player.onGround&&!onIce&&!inside){fpDist+=moved;if(fpDist>.72){fpDist=0;addPrint(player.p.x,player.p.z,player.yaw)}}
+  if(level===0&&player.onGround&&!onIce&&!inside){fpDist+=moved;if(fpDist>.72){fpDist=0;addPrint(player.p.x,player.p.z,player.yaw)}}
   const bob=player.onGround?Math.sin(performance.now()*.011)*Math.min(1,Math.hypot(player.v.x,player.v.z)/5)*.04:0;
   camera.position.set(player.p.x,player.p.y+EYE+bob,player.p.z);
   camera.rotation.set(player.pitch,player.yaw,0,'YXZ');
@@ -891,8 +948,8 @@ function updateSnow(t,dt){
 
 // keep the walker in place across page reloads
 const hot=window.claude?.hot;
-hot?.snapshot?.(()=>({x:player.p.x,y:player.p.y,z:player.p.z,yaw:player.yaw,pitch:player.pitch,fp:0}));
-const restore=d=>{if(d&&typeof d.x==='number'){player.p.set(d.x,d.y,d.z);player.yaw=d.yaw;player.pitch=d.pitch}};
+hot?.snapshot?.(()=>({x:player.p.x,y:player.p.y,z:player.p.z,yaw:player.yaw,pitch:player.pitch,fp:0,level}));
+const restore=d=>{if(d&&typeof d.x==='number'){player.p.set(d.x,d.y,d.z);player.yaw=d.yaw;player.pitch=d.pitch;level=d.level|0;setMode(level)}};
 hot?.ready?hot.ready(restore):restore(hot?.data);
 
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
@@ -902,23 +959,25 @@ const clock=new THREE.Clock();
 function frame(){
   const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
   update(started&&startEl.classList.contains('hide')?dt:0);
-  updateSnow(t,dt);
+  if(level===0)updateSnow(t,dt);
   sky.position.copy(camera.position);
   moonLight.position.copy(player.p).addScaledVector(moonDir,60);moonLight.target.position.copy(player.p);
   if(fireLight)fireLight.intensity=22+Math.sin(t*13)*4+Math.sin(t*7.3)*3;
   critters.forEach(f=>f(t,dt));
+  if(level>0)for(const [a,b] of syncPairs){b.position.copy(a.position);b.quaternion.copy(a.quaternion);b.scale.copy(a.scale);if(a.userData.anim===2)b.visible=a.visible}   // the giant room moves with the house
   flames.forEach((f,i)=>{f.scale.y=f.userData.sy*(1+.16*Math.sin(t*14+i*1.7)+.07*Math.sin(t*23+i*.9))});
   inLights.forEach(({l,base},i)=>{l.intensity=base*(.9+.07*Math.sin(t*11+i*2.1)+.05*Math.sin(t*17.3+i))});
-  hemi.intensity=1.25*(1-.72*insideF);
-  spots.forEach(sp=>sp.intensity=sp.userData.base*(1-.92*insideF));
-  lamps.forEach(lp=>lp.intensity=lp.userData.base*(1-.75*insideF));
+  const top=level>0,inF=top?1:insideF;
+  hemi.intensity=1.25*(1-.72*inF);moonLight.intensity=top?0:1.7;
+  spots.forEach(sp=>sp.intensity=top?0:sp.userData.base*(1-.92*insideF));
+  lamps.forEach((lp,i)=>{const g=giantLights[i];lp.intensity=top?(g?g.base*(.9+.07*Math.sin(t*11+i*2.1)+.05*Math.sin(t*17.3+i)):0):lp.userData.base*(1-.75*insideF)});
   renderer.render(scene,camera);
   requestAnimationFrame(frame);
 }
 update(0);
 THREE.DefaultLoadingManager.onLoad=()=>{$("load").textContent="Ready."};THREE.DefaultLoadingManager.onError=u=>{$("load").textContent="Ready (a photo did not load: "+u.split("/").pop()+")."};
 requestAnimationFrame(frame);
-window.__gb={player,camera,renderer,scene,view(x,z,yaw,pitch=0){player.p.set(x,groundH(x,z),z);player.yaw=yaw;player.pitch=pitch;update(0)}};
+window.__gb={advance(sec,dt=1/30){for(let t=0;t<sec;t+=dt)update(dt)},player,camera,renderer,scene,get level(){return level},giant,syncPairs,C1,tbC0,view(x,z,yaw,pitch=0){player.p.set(x,groundH(x,z),z);player.yaw=yaw;player.pitch=pitch;update(0)}};
 }
 </script>
 </body>
