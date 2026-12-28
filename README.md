@@ -33,14 +33,15 @@ firebase deploy --only hosting --project gingerbread-house-526b35
 - `index.html` holds everything: the house (built in model units where the house is 1 unit wide,
   then scaled by 6 to about 6 m), the terrain, the trees, the lamps, falling snow, footprints and
   the controls.
-- `textures/` holds four photo textures: the front and back gables and the two roof slabs, each
-  perspective-corrected from the family's photos and cropped to the house alone. They are stretched
+- `textures/` holds eight photo textures: the front and back gables, the two roof slabs, the two
+  side walls and the two tree cookies, each perspective-corrected from the family's photos and
+  cropped to the house alone. They are stretched
   over the simplified walls and roof. The proportions (eave height 0.52, ridge 1.18, depth 1.1 and
   a pitch of about 53 degrees) were measured from the same photos.
 - The two side walls come from straight-on photos too. Bricks hidden behind the leaning tree, the
   fox and fallen crumbs were filled with matching patches copied from elsewhere on the walls, and
-  the bitten corner of the right roof was patched the same way, since the model shows the house
-  before anyone ate it.
+  the bitten corner of the right roof was patched the same way, so the roof in the model is whole.
+  The two tree cookies keep their bites.
 - Every photo surface has relief: `textures/*_h.png` are height maps built from the photos by
   `tools/heightmaps.py`. White icing becomes a rounded bead and each candy a dome, and the page
   lifts a finely divided copy of each photo surface by that height, so garlands, gumdrops, the
@@ -63,6 +64,18 @@ firebase deploy --only hosting --project gingerbread-house-526b35
   applies the inverse map. The giant room copies the house's animated parts every frame, and its
   lights are the lamp-post lights, moved and brightened, so the shaders never recompile.
 - `icons/` and `manifest.webmanifest` let the page be added to an iPad home screen.
-- The original photos are not in this repository, because they show the inside of a home.
+- The original photos are not in this repository, because they show the inside of a home. The
+  perspective corrections and brick patching were done on those photos outside the repository, so
+  only their results (`textures/*.jpg`) are here. Both scripts in `tools/` run on the textures
+  alone.
 
 Texture URLs carry a version tag (`TV` in `index.html`). Images are cached for a day and the page is not, so bump `TV` whenever a texture changes.
+
+For testing, `window.__gb` exposes the player, camera and scene, a `view(x, z, yaw, pitch)` call
+that moves the camera, and `advance(seconds)`, which steps the game without waiting for animation
+frames (a hidden browser tab runs them at about one a second).
+
+## License
+
+The code is licensed under the [Apache License 2.0](LICENSE). The photo textures, height maps and
+documentation are licensed under [CC BY 4.0](LICENSE-CC-BY-4.0).
